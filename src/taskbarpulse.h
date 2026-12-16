@@ -9,7 +9,52 @@ class TaskbarPulse : public QWidget {
   QPoint grab;
   QSettings prefs{"DGLabVrcOsc", "Taskbar"};
   int offset = prefs.value("offset", 0).toInt();
+  bool fullscreenEnabled = prefs.value("fullscreen", true).toBool();
+  int opacity = qBound(20, prefs.value("opacity", 100).toInt(), 100);
+
+  // Compare native client coordinates, not the maximized window's shadow.
+  static bool fullscreenRect(HWND front, RECT &monitor) {
+    if (!front || front == GetDesktopWindow() || front == GetShellWindow() ||
+        IsIconic(front) || !IsWindowVisible(front))
+      return false;
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    RECT client{};
+    if (!GetMonitorInfoW(MonitorFromWindow(front, MONITOR_DEFAULTTONEAREST),
+                         &mi) ||
+        !GetClientRect(front, &client))
+      return false;
+    POINT origin{client.left, client.top};
+    if (!ClientToScreen(front, &origin))
+      return false;
+    monitor = mi.rcMonitor;
+    return origin.x <= monitor.left && origin.y <= monitor.top &&
+           origin.x + client.right >= monitor.right &&
+           origin.y + client.bottom >= monitor.bottom;
+  }
+  void position(int x, int y, bool inGame) {
+    auto handle = HWND(winId());
+    const auto style = GetWindowLongPtrW(handle, GWL_EXSTYLE);
+    const auto desired = inGame ? style | WS_EX_TRANSPARENT | WS_EX_LAYERED
+                                : style & ~LONG_PTR(WS_EX_TRANSPARENT);
+    if (style != desired)
+      SetWindowLongPtrW(handle, GWL_EXSTYLE, desired);
+    if (!isVisible())
+      show();
+    SetWindowPos(handle, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+  }
   void place() {
+    RECT monitor{};
+    if (fullscreenRect(GetForegroundWindow(), monitor)) {
+      if (fullscreenEnabled) {
+        auto scale = devicePixelRatioF();
+        position(monitor.right - qRound((width() + 18) * scale),
+                 monitor.top + qRound(18 * scale), true);
+      } else {
+        hide();
+      }
+      return;
+    }
     HWND bar = FindWindowW(L"Shell_TrayWnd", nullptr);
     RECT r{}, area{};
     if (!bar || !GetWindowRect(bar, &r) || !IsWindowVisible(bar) ||
@@ -28,15 +73,6 @@ class TaskbarPulse : public QWidget {
       hide();
       return;
     }
-    HWND front = GetForegroundWindow();
-    RECT f{};
-    if (front && front != bar && front != GetDesktopWindow() &&
-        front != GetShellWindow() && GetWindowRect(front, &f) &&
-        f.left <= m.left && f.right >= m.right && f.top <= m.top &&
-        f.bottom >= m.bottom) {
-      hide();
-      return;
-    }
     HWND notify = FindWindowExW(bar, nullptr, L"TrayNotifyWnd", nullptr);
     double scale = devicePixelRatioF();
     int edge = GetWindowRect(notify, &area) && area.left > r.left
@@ -45,10 +81,7 @@ class TaskbarPulse : public QWidget {
     int x = qBound(int(r.left), edge - qRound((width() + 12 - offset) * scale),
                    int(r.right) - qRound(width() * scale));
     int y = (r.top + r.bottom - qRound(height() * scale)) / 2;
-    if (!isVisible())
-      show();
-    SetWindowPos(HWND(winId()), HWND_TOPMOST, x, y, 0, 0,
-                 SWP_NOSIZE | SWP_NOACTIVATE);
+    position(x, y, false);
   }
 
 public:
@@ -59,12 +92,26 @@ public:
     setAttribute(Qt::WA_TranslucentBackground);
     setAttribute(Qt::WA_ShowWithoutActivating);
     setFixedSize(78, 30);
+    setWindowOpacity(opacity / 100.0);
     setCursor(Qt::PointingHandCursor);
     setToolTip("单击打开 DGLabVrcOsc · 左右拖动调整位置 · 右键菜单");
     connect(&timer, &QTimer::timeout, this, [this] {
       if (!mouseGrabber())
         place();
     });
+  }
+  int opacityPercent() const { return opacity; }
+  bool fullscreen() const { return fullscreenEnabled; }
+  void setPercent(int value) {
+    opacity = qBound(20, value, 100);
+    setWindowOpacity(opacity / 100.0);
+    prefs.setValue("opacity", opacity);
+  }
+  void setFullscreen(bool enabled) {
+    fullscreenEnabled = enabled;
+    prefs.setValue("fullscreen", enabled);
+    if (timer.isActive())
+      place();
   }
   void start() {
     place();
@@ -77,7 +124,8 @@ public:
   void resetPosition() {
     offset = 0;
     prefs.remove("offset");
-    place();
+    if (timer.isActive())
+      place();
   }
   void setReading(QString s) {
     reading = s;

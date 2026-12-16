@@ -44,6 +44,9 @@ class HeartPage final : public QWidget {
 
 public:
   QCheckBox *automatic = new UiKit::Switch, *overlay = new UiKit::Switch;
+  QCheckBox *fullscreen = new UiKit::Switch;
+  QSlider *opacity = new UiKit::Slider;
+  QLabel *opacityTitle = new QLabel, *opacityValue = new QLabel;
   QComboBox *devices = new QComboBox;
   QPushButton *button = new QPushButton;
   QLabel *status = new QLabel, *value = new QLabel("—");

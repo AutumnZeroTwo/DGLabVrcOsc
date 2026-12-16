@@ -10,13 +10,25 @@ class PulseTray {
   QString last;
   QAction *openAction = nullptr, *toggle = nullptr, *reset = nullptr,
           *quit = nullptr;
+  QAction *fullscreenAction = nullptr;
+  QMenu *opacityMenu = nullptr;
   QString unit = "次/分", empty = "暂无心率数据";
   bool allowed = false;
   QString startupError = "无法修改当前用户的启动项";
 
 public:
   PulseTray(QWidget *window, QCheckBox *automatic, QCheckBox *overlay,
+            QCheckBox *fullscreen, QSlider *opacity,
             std::function<void()> restore) {
+    fullscreen->setChecked(badge.fullscreen());
+    opacity->setRange(20, 100);
+    opacity->setSingleStep(1);
+    opacity->setPageStep(5);
+    opacity->setValue(badge.opacityPercent());
+    QObject::connect(fullscreen, &QCheckBox::toggled, &badge,
+                     &TaskbarPulse::setFullscreen);
+    QObject::connect(opacity, &QSlider::valueChanged, &badge,
+                     &TaskbarPulse::setPercent);
     const auto initial = AutoStart::read();
     automatic->setChecked(initial.enabled);
     automatic->setToolTip(initial.error);
@@ -39,6 +51,34 @@ public:
                      &QAction::setChecked);
     badge.open = restore;
     badge.menu = [this](QPoint pos) { menu.popup(pos); };
+    fullscreenAction = menu.addAction("全屏置顶");
+    fullscreenAction->setCheckable(true);
+    fullscreenAction->setChecked(fullscreen->isChecked());
+    QObject::connect(fullscreenAction, &QAction::triggered, fullscreen,
+                     &QCheckBox::setChecked);
+    QObject::connect(fullscreen, &QCheckBox::toggled, fullscreenAction,
+                     &QAction::setChecked);
+    opacityMenu = menu.addMenu("透明度");
+    for (int value : {100, 90, 80, 70, 60, 50, 40, 30, 20}) {
+      auto action = opacityMenu->addAction(QString::number(value) + "%");
+      action->setCheckable(true);
+      action->setChecked(opacity->value() == value);
+      QObject::connect(action, &QAction::triggered, opacity,
+                       [action, opacity, value] {
+                         opacity->setValue(value);
+                         action->setChecked(true);
+                       });
+      QObject::connect(
+          opacity, &QSlider::valueChanged, action,
+          [action, value](int n) { action->setChecked(n == value); });
+    }
+    auto enableControls = [this, fullscreen, opacity](bool on) {
+      fullscreen->setEnabled(on);
+      opacity->setEnabled(on);
+      fullscreenAction->setEnabled(on);
+      opacityMenu->setEnabled(on);
+    };
+    QObject::connect(overlay, &QCheckBox::toggled, &badge, enableControls);
     reset = menu.addAction("恢复心率显示位置", &badge,
                            &TaskbarPulse::resetPosition);
     menu.addSeparator();
@@ -68,6 +108,7 @@ public:
       });
     } else
       overlay->setEnabled(false);
+    enableControls(allowed && overlay->isChecked());
   }
   void translate(const QJsonObject &words) {
     auto t = [&](QString key) { return words.value(key).toString(); };
@@ -75,6 +116,8 @@ public:
     openAction->setText(t("open"));
     toggle->setText(t("auto"));
     reset->setText(t("reset"));
+    fullscreenAction->setText(t("fullscreen"));
+    opacityMenu->setTitle(t("opacity"));
     quit->setText(t("exit"));
     badge.setToolTip(t("drag"));
     unit = t("unit");

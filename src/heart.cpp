@@ -124,11 +124,28 @@ HeartPage::HeartPage(QWidget *window, std::function<void()> restore) {
   out->addWidget(oscName, 1);
   sharing->addWidget(oscHint);
   sharing->addWidget(chatEnabled);
+  system->setSpacing(6);
   system->addWidget(overlay);
+  system->addWidget(fullscreen);
+  auto fade = new QHBoxLayout;
+  fade->addWidget(opacityTitle);
+  fade->addWidget(opacity, 1);
+  opacity->setMinimumWidth(70);
+  opacityValue->setMinimumWidth(42);
+  opacityValue->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+  opacityValue->setStyleSheet("color:#ffc064;font-weight:600");
+  fade->addWidget(opacityValue);
+  system->addLayout(fade);
   system->addWidget(automatic);
   system->addStretch();
   connect(oscName, &QLineEdit::textChanged, this, [this] { showAddress(); });
-  tray = std::make_unique<PulseTray>(window, automatic, overlay, restore);
+  tray = std::make_unique<PulseTray>(window, automatic, overlay, fullscreen,
+                                     opacity, restore);
+  auto showPercent = [this](int n) {
+    opacityValue->setText(QString::number(n) + "%");
+  };
+  connect(opacity, &QSlider::valueChanged, this, showPercent);
+  showPercent(opacity->value());
   connect(devices, &QComboBox::activated, this, [this](int i) {
     target = devices->itemData(i).toString();
     start();
@@ -167,6 +184,11 @@ void HeartPage::translate(const QJsonObject &dict) {
   showAddress();
   automatic->setText(t("auto"));
   overlay->setText(t("overlay"));
+  fullscreen->setText(t("fullscreen"));
+  fullscreen->setToolTip(t("fullHint"));
+  opacityTitle->setText(t("opacity"));
+  for (QWidget *w : QList<QWidget *>{opacity, opacityValue, opacityTitle})
+    w->setToolTip(t("opacityHint"));
   devices->setItemText(0, t("detect"));
   chart->past = t("past");
   chart->now = t("now");
