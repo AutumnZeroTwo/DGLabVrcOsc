@@ -100,6 +100,12 @@ HeartPage::HeartPage(QWidget *window, std::function<void()> restore,
   connect(oscName, &QLineEdit::textChanged, this, [this] { showAddress(); });
   auto body = card(1);
   body->addWidget(status);
+  diagnostic->setTextFormat(Qt::PlainText);
+  diagnostic->setTextInteractionFlags(Qt::TextSelectableByMouse);
+  diagnostic->setWordWrap(true);
+  diagnostic->setStyleSheet("color:#ffca8a");
+  diagnostic->hide();
+  body->addWidget(diagnostic);
   auto row = new QHBoxLayout;
   body->addLayout(row);
   value->setStyleSheet("font:bold 68px 'Segoe UI';color:#42dfbf");
@@ -124,7 +130,10 @@ HeartPage::HeartPage(QWidget *window, std::function<void()> restore,
   watchdog.setSingleShot(true);
   connect(&retry, &QTimer::timeout, this, &HeartPage::scan);
   connect(&watchdog, &QTimer::timeout, this,
-          [this] { failure(waiting ? "scanError" : "lost"); });
+          [this] {
+            failure({stage, stage == "receiving" || stage == "first"
+                                ? "noData" : "timeout"});
+          });
   connect(&refresh, &QTimer::timeout, this, [this] {
     chart->prune(chart->seconds());
     chart->update();
@@ -153,6 +162,12 @@ void HeartPage::translate(const QJsonObject &dict) {
 }
 void HeartPage::setState(QString key) {
   state = key;
+  if (key == "live" || key == "idle" || key == "choose")
+    lastFailure = {};
+  const auto message = lastFailure.message(words);
+  if (diagnostic->text() != message)
+    diagnostic->setText(message);
+  diagnostic->setVisible(!message.isEmpty());
   button->setText(t(active ? "stop" : "restart"));
   status->setText(t(key) + (key == "live" ? "  ·  " + lastTime : QString()));
   status->setStyleSheet(key == "live" ? "color:#42dfbf" : "color:#b6c2ce");
@@ -217,16 +232,18 @@ void HeartPage::start() {
 void HeartPage::scan() {
   if (!active)
     return;
+  stage = "scanStage";
   waiting = true;
   setState("scan");
   watchdog.start(16000);
   requestScan();
 }
-void HeartPage::failure(QString reason) {
+void HeartPage::failure(BleDiagnostic issue) {
   if (!active)
     return;
   closeLink();
-  setState(reason);
+  lastFailure = issue;
+  setState("retrying");
   retry.start(2500);
 }
 void HeartPage::scanned(const QList<QBluetoothDeviceInfo> &found) {
@@ -262,10 +279,11 @@ void HeartPage::scanned(const QList<QBluetoothDeviceInfo> &found) {
       devices->addItem(previous, target);
       devices->setCurrentIndex(devices->count() - 1);
     }
-    failure("missing");
+    failure({stage, target.isEmpty() ? "noBand" : "missingBand"});
     return;
   }
   devices->setCurrentIndex(i);
+  stage = "connecting";
   setState("connect");
   watchdog.start(25000);
   connectDevice(candidates[i - 1]);
@@ -273,21 +291,30 @@ void HeartPage::scanned(const QList<QBluetoothDeviceInfo> &found) {
 void HeartPage::connectDevice(QBluetoothDeviceInfo device) {
   auto ctl = controller = QLowEnergyController::createCentral(device, this);
   connect(ctl, &QLowEnergyController::errorOccurred, this,
-          [this] { failure("lost"); });
-  connect(ctl, &QLowEnergyController::disconnected, this,
-          [this] { failure("lost"); });
-  connect(ctl, &QLowEnergyController::connected, ctl,
-          &QLowEnergyController::discoverServices);
+          [this, ctl](auto e) {
+            if (controller == ctl)
+              failure(BleDiagnostic::connection(stage, e, ctl->errorString()));
+          });
+  connect(ctl, &QLowEnergyController::disconnected, this, [this, ctl] {
+    if (controller == ctl)
+      failure({stage, "disconnected"});
+  });
+  connect(ctl, &QLowEnergyController::connected, this, [this, ctl] {
+    if (controller == ctl) {
+      stage = "discovery";
+      ctl->discoverServices();
+    }
+  });
   connect(ctl, &QLowEnergyController::discoveryFinished, this, [this, ctl] {
     if (controller != ctl)
       return;
     service = ctl->createServiceObject(QBluetoothUuid(quint16(0x180d)), ctl);
     if (!service) {
-      failure("lost");
+      failure({stage, "noHeartService", "180D"});
       return;
     }
     connect(service, &QLowEnergyService::errorOccurred, this,
-            [this] { failure("lost"); });
+            [this](auto e) { failure(BleDiagnostic::service(stage, e)); });
     connect(service, &QLowEnergyService::stateChanged, this, [this](auto s) {
       if (s == QLowEnergyService::RemoteServiceDiscovered)
         subscribe();
@@ -300,17 +327,27 @@ void HeartPage::connectDevice(QBluetoothDeviceInfo device) {
   ctl->connectToDevice();
 }
 void HeartPage::subscribe() {
+  stage = "subscribe";
   auto ch = service->characteristic(QBluetoothUuid(quint16(0x2a37)));
   auto descriptor = ch.clientCharacteristicConfiguration();
   if (!ch.isValid() || !descriptor.isValid() ||
       !(ch.properties() & QLowEnergyCharacteristic::Notify)) {
-    failure("lost");
+    failure({stage, "noMeasurement", "2A37"});
     return;
   }
   connect(service, &QLowEnergyService::characteristicChanged, this,
           [this, ch](auto changed, QByteArray data) {
             if (changed == ch)
               measurement(data);
+          });
+  connect(service, &QLowEnergyService::descriptorWritten, this,
+          [this, descriptor](auto d, const QByteArray &v) {
+            if (d != descriptor || stage != "subscribe")
+              return;
+            if (v != QLowEnergyCharacteristic::CCCDEnableNotification)
+              failure({stage, "subscribeFailed"});
+            else
+              stage = "first";
           });
   service->writeDescriptor(descriptor,
                            QLowEnergyCharacteristic::CCCDEnableNotification);
@@ -327,6 +364,7 @@ void HeartPage::measurement(const QByteArray &data) {
   auto bpm = decode(data);
   if (!active || bpm < 0 || (state != "connect" && state != "live"))
     return;
+  stage = "receiving";
   watchdog.start(10000);
   lastTime = QTime::currentTime().toString("HH:mm:ss");
   setState("live");

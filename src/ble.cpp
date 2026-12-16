@@ -64,26 +64,30 @@ bool V3Frames::report(const QByteArray &b) {
 }
 void BleLink::open(const QBluetoothDeviceInfo &device) {
   timeout.setSingleShot(true);
-  connect(&timeout, &QTimer::timeout, this, [this] { fail("BLE timeout"); });
+  connect(&timeout, &QTimer::timeout, this, [this] { fail({stage, "timeout"}); });
   timeout.start(20000);
   ticker.setTimerType(Qt::PreciseTimer);
   connect(&ticker, &QTimer::timeout, this, &BleLink::tick);
   controller = QLowEnergyController::createCentral(device, this);
   auto ctl = controller;
   connect(ctl, &QLowEnergyController::errorOccurred, this,
-          [this, ctl] { fail(ctl->errorString()); });
+          [this, ctl](auto e) {
+            fail(BleDiagnostic::connection(stage, e, ctl->errorString()));
+          });
   connect(ctl, &QLowEnergyController::disconnected, this,
-          [this] { fail("BLE disconnected"); });
-  connect(ctl, &QLowEnergyController::connected, ctl,
-          &QLowEnergyController::discoverServices);
+          [this] { fail({stage, "disconnected"}); });
+  connect(ctl, &QLowEnergyController::connected, this, [this, ctl] {
+    stage = "discovery";
+    ctl->discoverServices();
+  });
   connect(ctl, &QLowEnergyController::discoveryFinished, this, [this, ctl] {
     service = ctl->createServiceObject(uuid16(0x180c), this);
     if (!service) {
-      fail("BLE 180C");
+      fail({stage, "model", "180C"});
       return;
     }
     connect(service, &QLowEnergyService::errorOccurred, this,
-            [this](auto e) { fail(QString("GATT %1").arg(int(e))); });
+            [this](auto e) { fail(BleDiagnostic::service(stage, e)); });
     connect(service, &QLowEnergyService::stateChanged, this,
             [this](auto state) {
               if (state == QLowEnergyService::RemoteServiceDiscovered)
@@ -97,12 +101,13 @@ void BleLink::open(const QBluetoothDeviceInfo &device) {
   ctl->connectToDevice();
 }
 void BleLink::subscribe() {
+  stage = "subscribe";
   tx = service->characteristic(uuid16(0x150a));
   rx = service->characteristic(uuid16(0x150b));
   auto cccd = rx.clientCharacteristicConfiguration();
   if (!tx.isValid() || !rx.isValid() || !cccd.isValid() ||
       !(rx.properties() & QLowEnergyCharacteristic::Notify)) {
-    fail("BLE 150A/150B");
+    fail({stage, "model", "150A/150B"});
     return;
   }
   if (tx.properties() & QLowEnergyCharacteristic::Write)
@@ -110,14 +115,18 @@ void BleLink::subscribe() {
   else if (tx.properties() & QLowEnergyCharacteristic::WriteNoResponse)
     writeMode = QLowEnergyService::WriteWithoutResponse;
   else {
-    fail("BLE 150A write");
+    fail({stage, "readOnly", "150A"});
     return;
   }
   connect(service, &QLowEnergyService::descriptorWritten, this,
           [this, cccd](auto desc, QByteArray value) {
-            if (desc != cccd ||
-                value != QLowEnergyCharacteristic::CCCDEnableNotification)
+            if (desc != cccd)
               return;
+            if (value != QLowEnergyCharacteristic::CCCDEnableNotification) {
+              fail({stage, "subscribeFailed"});
+              return;
+            }
+            stage = "initializing";
             write(frames.config());
             if (writeMode == QLowEnergyService::WriteWithoutResponse)
               QTimer::singleShot(150, this, [this] {
@@ -134,6 +143,7 @@ void BleLink::subscribe() {
               initialize();
             else if (!initialized) {
               initialized = true;
+              stage = "transfer";
               timeout.stop();
               ticker.start(100);
               online();
@@ -145,7 +155,7 @@ void BleLink::subscribe() {
               return;
             if (quint8(b[2]) > frames.limit[0] ||
                 quint8(b[3]) > frames.limit[1]) {
-              fail("BLE limit");
+              fail({stage, "limitExceeded"});
               return;
             }
             if (initialized && frames.report(b)) {
@@ -163,6 +173,7 @@ void BleLink::initialize() {
     return;
   if (writeMode == QLowEnergyService::WriteWithoutResponse) {
     initialized = true;
+    stage = "transfer";
     timeout.stop();
     ticker.start(100);
     online();
@@ -227,7 +238,7 @@ void BleLink::stop() {
     write(V3Frames::zero());
   ctl->disconnectFromDevice();
 }
-void BleLink::fail(QString reason) {
+void BleLink::fail(BleDiagnostic reason) {
   if (controller)
     failed(reason);
 }

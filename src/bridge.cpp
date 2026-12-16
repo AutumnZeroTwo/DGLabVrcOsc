@@ -124,14 +124,14 @@ void Bridge::receive(QWebSocket *s, QString key, QString msg) {
 void Bridge::startBle(QBluetoothDeviceInfo device, int a, int b, int oscPort) {
   if (!udp.bind(lanOsc ? QHostAddress::AnyIPv4 : QHostAddress::LocalHost,
                 oscPort, QUdpSocket::DontShareAddress)) {
-    bleError(udp.errorString());
+    bleError({"oscPort", "portBusy", udp.errorString()});
     return;
   }
   ble = new BleLink;
   ble->setParent(this);
   ble->frames.limit[0] = limit[0] = a;
   ble->frames.limit[1] = limit[1] = b;
-  ble->failed = [this](QString reason) {
+  ble->failed = [this](BleDiagnostic reason) {
     stop();
     bleError(reason);
   };

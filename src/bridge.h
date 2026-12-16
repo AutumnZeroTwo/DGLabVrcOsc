@@ -22,7 +22,7 @@ public:
   std::function<void(QString, double)> osc;
   Bridge();
   BleLink *ble = nullptr;
-  std::function<void(QString)> bleError;
+  std::function<void(BleDiagnostic)> bleError;
   std::function<void(int)> battery;
   void startBle(QBluetoothDeviceInfo device, int a, int b, int oscPort);
   void stop();

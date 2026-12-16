@@ -1,4 +1,5 @@
 #pragma once
+#include "blediagnostic.h"
 #include "pulsetray.h"
 #include <QtBluetooth/QBluetoothDeviceInfo>
 #include <QtBluetooth/QLowEnergyController>
@@ -22,6 +23,9 @@ public:
 // Only fresh notifications produce BPM events. -1 means the reading expired.
 class HeartPage final : public QWidget {
   QJsonObject words;
+  BleDiagnostic lastFailure;
+  QLabel *diagnostic = new QLabel;
+  QString stage;
   QString state = "idle", lastTime;
   QLabel *header = new QLabel, *hint = new QLabel, *unit = new QLabel,
          *trend = new QLabel;
@@ -59,7 +63,7 @@ public:
   void start();
   void scan();
   void scanned(const QList<QBluetoothDeviceInfo> &found);
-  void failure(QString reason);
+  void failure(BleDiagnostic issue);
   void stop();
   void measurement(const QByteArray &data);
   static int decode(const QByteArray &data);

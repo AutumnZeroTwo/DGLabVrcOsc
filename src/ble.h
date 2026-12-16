@@ -1,4 +1,5 @@
 #pragma once
+#include "blediagnostic.h"
 #include <QtBluetooth/QBluetoothDeviceDiscoveryAgent>
 #include <QtBluetooth/QLowEnergyController>
 #include <QtBluetooth/QLowEnergyService>
@@ -22,7 +23,8 @@ class BleLink : public QObject {
   QLowEnergyService::WriteMode writeMode = QLowEnergyService::WriteWithResponse;
   QTimer timeout, ticker;
   bool writing = false, initialized = false;
-  void fail(QString reason);
+  QString stage = "connecting";
+  void fail(BleDiagnostic reason);
   void subscribe();
   void write(const QByteArray &data);
   void tick();
@@ -31,7 +33,7 @@ class BleLink : public QObject {
 public:
   V3Frames frames;
 
-  std::function<void(QString)> failed;
+  std::function<void(BleDiagnostic)> failed;
   std::function<void()> online, updated;
   std::function<void(int)> battery;
   void open(const QBluetoothDeviceInfo &device);

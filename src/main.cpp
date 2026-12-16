@@ -63,16 +63,17 @@ public:
     scanGuard.start(16000);
     scanner.start(QBluetoothDeviceDiscoveryAgent::LowEnergyMethod);
   }
-  void scanFailed(QString reason) {
+  BleDiagnostic issue;
+  void scanFailed(BleDiagnostic reason) {
     scanGuard.stop();
     if (scanning) {
       launchScan = false;
       scanning = false;
-      error = reason;
+      issue = reason;
       updateStatus();
     }
     if (heart->waiting)
-      heart->failure("scanError");
+      heart->failure(reason);
   }
   QComboBox *mode = new QComboBox, *devices = new QComboBox;
   QWidget *webFields = new QWidget, *bleFields = new QWidget;
@@ -353,6 +354,7 @@ public:
     q->addWidget(scan);
     root->addStretch();
     connect(start, &QPushButton::clicked, this, [this] {
+      issue = {};
       error.clear();
       notice.clear();
       if (started) {
@@ -462,13 +464,14 @@ public:
     l->addWidget(hint);
     connect(mode, &QComboBox::currentIndexChanged, this, [this] {
       launchScan = false;
+      issue = {};
       error.clear();
       notice.clear();
       updateStatus();
       saveSettings();
     });
-    bridge.bleError = [this](QString msg) {
-      error = msg;
+    bridge.bleError = [this](BleDiagnostic msg) {
+      issue = msg;
       resetConnection();
     };
     bridge.battery = [this](int v) {
@@ -479,6 +482,7 @@ public:
     connect(scanBle, &QPushButton::clicked, this, [this] {
       scanning = true;
       devices->clear();
+      issue = {};
       error.clear();
       notice.clear();
       updateStatus();
@@ -487,10 +491,12 @@ public:
     scanGuard.setSingleShot(true);
     connect(&scanGuard, &QTimer::timeout, this, [this] {
       scanner.stop();
-      scanFailed(t("heart.scanError"));
+      scanFailed({"scanStage", "timeout"});
     });
     connect(&scanner, &QBluetoothDeviceDiscoveryAgent::errorOccurred, this,
-            [this] { scanFailed(scanner.errorString()); });
+            [this](auto e) {
+              scanFailed(BleDiagnostic::scan(e, scanner.errorString()));
+            });
     connect(&scanner, &QBluetoothDeviceDiscoveryAgent::finished, this, [this] {
       scanGuard.stop();
       const auto found = scanner.discoveredDevices();
@@ -702,7 +708,9 @@ public:
     start->setText(t(started       ? "ble.stop"
                      : bluetooth() ? "ble.link"
                                    : "network_tab.generate_qr"));
-    QString state = on                ? "online"
+    const bool hasIssue = bluetooth() && !issue.reason.isEmpty();
+    QString state = hasIssue          ? "error"
+                    : on                ? "online"
                     : started         ? "connecting"
                     : error.isEmpty() ? "offline"
                                       : "error";
@@ -721,6 +729,10 @@ public:
         status->setText(status->text() + "  ·  " + t("ble.battery") + " " +
                         QString::number(power) + "%");
     }
+    status->setTextFormat(Qt::PlainText);
+    status->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    if (hasIssue)
+      status->setText(issue.message(data[lang].toObject()["heart"].toObject()));
     status->setWordWrap(true);
     status->setStyleSheet(data["network"]
                               .toObject()["STATUS_TEXT_" + state.toUpper()]
