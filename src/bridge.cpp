@@ -127,12 +127,13 @@ void Bridge::startBle(QBluetoothDeviceInfo device, int a, int b, int oscPort) {
     bleError({"oscPort", "portBusy", udp.errorString()});
     return;
   }
-  ble = new BleLink;
+  ble = new BleLink(identifyCoyote(device.name()));
   ble->setParent(this);
-  ble->frames.limit[0] = limit[0] = a;
-  ble->frames.limit[1] = limit[1] = b;
+  ble->frames().limit[0] = limit[0] = a;
+  ble->frames().limit[1] = limit[1] = b;
   ble->failed = [this](BleDiagnostic reason) {
-    stop();
+    if (!stop())
+      reason.unconfirmed = true;
     bleError(reason);
   };
   ble->battery = battery;
@@ -140,7 +141,7 @@ void Bridge::startBle(QBluetoothDeviceInfo device, int a, int b, int oscPort) {
     if (!ble)
       return;
     for (int i : {0, 1})
-      value[i] = ble->frames.actual[i];
+      value[i] = ble->frames().actual[i];
     changed();
   };
   ble->online = [this] {
@@ -150,7 +151,8 @@ void Bridge::startBle(QBluetoothDeviceInfo device, int a, int b, int oscPort) {
   };
   ble->open(device);
 }
-void Bridge::stop() {
+bool Bridge::stop() {
+  bool confirmed = true;
   ready = false;
 
   pulseTimer.stop();
@@ -166,11 +168,12 @@ void Bridge::stop() {
   }
   peer = nullptr;
   if (auto link = std::exchange(ble, nullptr)) {
-    link->stop();
+    confirmed = link->stop();
     link->deleteLater();
   }
   value[0] = value[1] = 0;
   changed();
+  return confirmed;
 }
 void Bridge::send(QString message, QString type) {
   if (peer)
@@ -180,7 +183,7 @@ void Bridge::strength(int c, int v) {
   if (!outputEnabled() || c < 0 || c > 1)
     return;
   if (ble) {
-    ble->frames.request(c, v);
+    ble->frames().request(c, v);
     return;
   }
   send(QString("strength-%1+2+%2").arg(c + 1).arg(qBound(0, v, limit[c])));
@@ -189,9 +192,9 @@ void Bridge::pulse(int c, QJsonArray samples) {
   if (!ready)
     return;
   if (ble) {
-    auto &w = ble->frames.waves[c];
+    auto &w = ble->frames().waves[c];
     w.clear();
-    ble->frames.index[c] = 0;
+    ble->frames().index[c] = 0;
     for (auto sample : samples)
       w.append(QByteArray::fromHex(sample.toString().toLatin1()));
     return;

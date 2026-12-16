@@ -1,5 +1,5 @@
 #pragma once
-#include "blediagnostic.h"
+#include "bluetooth/blediagnostic.h"
 #include "pulsetray.h"
 #include <QtBluetooth/QBluetoothDeviceInfo>
 #include <QtBluetooth/QLowEnergyController>

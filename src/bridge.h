@@ -1,5 +1,5 @@
 #pragma once
-#include "ble.h"
+#include "bluetooth/ble.h"
 #include <QUdpSocket>
 #include <QWebSocket>
 #include <QWebSocketServer>
@@ -25,7 +25,7 @@ public:
   std::function<void(BleDiagnostic)> bleError;
   std::function<void(int)> battery;
   void startBle(QBluetoothDeviceInfo device, int a, int b, int oscPort);
-  void stop();
+  bool stop();
   bool outputEnabled() const { return ready; }
   QString start(QString ip, int port, int oscPort, QString &error);
   void strength(int channel, int v);

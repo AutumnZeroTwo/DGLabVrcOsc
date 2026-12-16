@@ -8,6 +8,7 @@
 // Keep the original Qt detail separate so language changes also refresh errors.
 struct BleDiagnostic {
   QString stage, reason, detail;
+  bool unconfirmed = false;
 
   QString message(const QJsonObject &words) const {
     if (reason.isEmpty())
@@ -16,6 +17,8 @@ struct BleDiagnostic {
     auto text = dict[stage].toString(stage) + " · " + dict[reason].toString(reason);
     if (!detail.isEmpty())
       text += " (" + detail.simplified() + ")";
+    if (unconfirmed && reason != "zeroFailed")
+      text += " " + dict["zeroFailed"].toString();
     return text;
   }
 

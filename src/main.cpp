@@ -358,7 +358,10 @@ public:
       error.clear();
       notice.clear();
       if (started) {
-        bridge.stop();
+        if (!bridge.stop())
+          issue = {"transfer", "zeroFailed"};
+        else if (bluetooth())
+          notice = "ble.cooldown";
         resetConnection();
         return;
       }
@@ -521,14 +524,17 @@ public:
         std::exchange(launchScan, false) && bluetooth() && !started;
     int match = -1;
     for (const auto &info : found) {
-      if (info.name().trimmed() != "47L121000" || info.address().isNull() ||
+      const auto model = identifyCoyote(info.name());
+      if (model == CoyoteModel::Unknown || info.address().isNull() ||
           !(info.coreConfigurations() &
             QBluetoothDeviceInfo::LowEnergyCoreConfiguration))
         continue;
       auto addr = info.address().toString();
       if (addr == bound)
         match = devices->count();
-      devices->addItem(info.name() + "  ·  " + addr, QVariant::fromValue(info));
+      const auto label = model == CoyoteModel::V2 ? "2.0" : "3.0";
+      devices->addItem(QString("DG-LAB %1 · %2 · %3").arg(label, info.name(), addr),
+                       QVariant::fromValue(info));
     }
     scanning = false;
     if (match >= 0)
@@ -974,6 +980,10 @@ static int run(QApplication &app) {
   }
   QDir::setCurrent(QCoreApplication::applicationDirPath());
   Window window;
+  QObject::connect(&app, &QCoreApplication::aboutToQuit, &window, [&window] {
+    if (window.bridge.ble)
+      window.start->click();
+  });
   instance.activate = [&window] { window.restore(); };
   bool background = app.arguments().contains("--tray");
   if (background)
