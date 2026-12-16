@@ -1,9 +1,10 @@
 #include "bridge.h"
-#include "updater.h"
 #include "heart.h"
 #include "mapping.h"
 #include "qrcodegen.hpp"
 #include "singleinstance.h"
+#include "uikit.h"
+#include "updater.h"
 #include <QNetworkInterface>
 class Window : public QWidget {
 public:
@@ -20,10 +21,16 @@ public:
          *qr = new QLabel, *levels[4], *panelLabel = new QLabel;
   QWidget *qrCard;
   QSlider *slider[4];
-  QCheckBox *chat = new QCheckBox, *gui = new QCheckBox, *panel = new QCheckBox,
-            *interaction[2];
+  QCheckBox *chat = new UiKit::Switch, *gui = new UiKit::Switch,
+            *panel = new UiKit::Switch, *interaction[2];
   QListWidget *list = new QListWidget;
   QList<Mapping *> rows;
+  QWidget *limitsCard = nullptr;
+  QPushButton *bleTab = new QPushButton, *wsTab = new QPushButton("WebSocket");
+  QLineEdit *search = new QLineEdit;
+  QPushButton *filters[3];
+  int filter = 0;
+  UiKit::WavePreview *previews[2];
   QTimer modeHold, chatHold;
   QElapsedTimer panelCooldown[2];
   QTimer chatTimer;
@@ -108,9 +115,6 @@ public:
       v = v.toObject()[key];
     return v.toString(path);
   }
-  QString style(QString group, QString name) {
-    return data[group].toObject()[name + "_STYLE"].toString();
-  }
   template <class T>
   T *bindText(T *w, QString key, QString prefix = "", QString suffix = "") {
     w->setProperty("key", key);
@@ -120,10 +124,11 @@ public:
   }
   QVBoxLayout *page() {
     auto w = new QWidget;
-    pages->addWidget(w);
+    w->setObjectName("page");
+    pages->addWidget(pages->count() < 2 ? UiKit::scroll(w) : w);
     auto layout = new QVBoxLayout(w);
-    layout->setContentsMargins(12, 10, 12, 10);
-    layout->setSpacing(10);
+    layout->setContentsMargins(20, 18, 20, 18);
+    layout->setSpacing(15);
     return layout;
   }
   void line(QVBoxLayout *l) {
@@ -132,20 +137,14 @@ public:
     w->setStyleSheet("background:#444");
     l->addWidget(w);
   }
-  QVBoxLayout *card(QVBoxLayout *parent, QString title = "") {
-    auto w = new QFrame;
-    w->setObjectName("card");
-    parent->addWidget(w);
-    auto l = new QVBoxLayout(w);
-    l->setContentsMargins(14, 12, 14, 12);
-    l->setSpacing(8);
+  QVBoxLayout *card(QBoxLayout *parent, QString title = "", int stretch = 0) {
+    auto box = UiKit::card(parent, stretch);
     if (!title.isEmpty()) {
       auto h = bindText(new QLabel, title);
-      h->setStyleSheet("color:white;font-size:16px;font-weight:bold");
-      l->addWidget(h);
-      line(l);
+      h->setObjectName("section");
+      box->addWidget(h);
     }
-    return l;
+    return box;
   }
   void field(QVBoxLayout *l, QString key, QWidget *w, QString prefix = "") {
     auto r = new QHBoxLayout;
@@ -154,46 +153,47 @@ public:
     label->setMinimumWidth(prefix.isEmpty() ? 110 : 120);
     r->addWidget(label);
     r->addWidget(w, 1);
-    w->setStyleSheet(
-        style(prefix.isEmpty() ? "network" : "controller", "VALUE"));
   }
   Window() {
     setWindowIcon(QIcon(":/DGLabVrcOsc.ico"));
-    setGeometry(300, 300, 860, 600);
+    resize(QSize(1000, 680).boundedTo(screen()->availableGeometry().size() -
+                                      QSize(32, 80)));
+    setMinimumSize(820, 560);
     setObjectName("window");
-    setStyleSheet(R"(
- QWidget#window,QStackedWidget{background:#1e1e1e}
- QFrame#card{background:#2d2d30;border-radius:10px}
- QLabel{color:#aaa;background:transparent;font-size:12px}
- QFrame#sidebar{background:#2b2d30;border-right:1px solid #1e1e1e}
- QPushButton#nav{color:#c8c8c8;background:transparent;border:none;border-radius:6px;text-align:left;padding-left:16px;margin:2px 8px;font:10pt 'Segoe UI'}
- QPushButton#nav:hover{background:#3c3f43;color:white}
- QPushButton#nav:checked{background:#007acc;color:white}
- )");
+    setStyleSheet(UiKit::theme);
     auto root = new QHBoxLayout(this);
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(0);
     auto bar = new QFrame;
     bar->setObjectName("sidebar");
-    bar->setFixedWidth(180);
+    bar->setFixedWidth(186);
     root->addWidget(bar);
     root->addWidget(pages, 1);
     auto menu = new QVBoxLayout(bar);
     menu->setContentsMargins(0, 12, 0, 12);
     menu->setSpacing(4);
+    auto brand = new QHBoxLayout;
+    brand->setContentsMargins(15, 10, 10, 17);
+    auto logo = new QLabel;
+    logo->setPixmap(UiKit::navigationIcon(3).pixmap(QSize(23, 23),
+                                                    QIcon::Normal, QIcon::On));
+    logo->setStyleSheet("background:#413424;padding:4px;border-radius:8px");
+    brand->addWidget(logo);
     auto title = new QLabel("DGLabVrcOsc");
     title->setAlignment(Qt::AlignCenter);
-    title->setStyleSheet(
-        "color:white;padding:8px 0 16px;font:bold 14pt 'Segoe UI'");
-    menu->addWidget(title);
+    title->setStyleSheet("color:#f4f3ed;font:bold 12pt 'Segoe UI'");
+    brand->addWidget(title, 1);
+    menu->addLayout(brand);
     auto group = new QButtonGroup(this);
     for (int i : {0, 1, 2, 3}) {
       auto b = bindText(new QPushButton,
                         QStringList{"main.tabs.network", "main.tabs.controller",
                                     "main.tabs.osc", "main.tabs.heart"}[i],
-                        QStringList{"  🌐  ", "  🎮  ", "  📡  ", "  ♥  "}[i]);
+                        "  ");
+      b->setIcon(UiKit::navigationIcon(i));
+      b->setIconSize(QSize(19, 19));
       b->setObjectName("nav");
-      b->setFixedHeight(40);
+      b->setFixedHeight(45);
       b->setCheckable(true);
       b->setChecked(i == 0);
       b->setCursor(Qt::PointingHandCursor);
@@ -213,7 +213,7 @@ public:
     dot->setFixedSize(10, 10);
     state->addWidget(dot);
     state->addWidget(side, 1);
-    sidebarHeart->setStyleSheet("color:#42dfbf;font:bold 11px 'Segoe UI'");
+    sidebarHeart->setStyleSheet("color:#82c6ff;font:bold 11px 'Segoe UI'");
     state->addWidget(sidebarHeart);
     sidebarHeart->hide();
     menu->addLayout(state);
@@ -223,7 +223,6 @@ public:
     menu->addLayout(bottom);
     bottom->addWidget(bindText(new QLabel, "main.language"));
     language->addItems({"English", "中文", "日本語"});
-    language->setStyleSheet(style("network", "VALUE"));
     bottom->addWidget(language);
     auto about = new QPushButton("v" DGLAB_VERSION "  Autumn零二");
     about->setStyleSheet(
@@ -233,11 +232,13 @@ public:
     updater.translate = [this](QString key) { return t(key); };
     connect(about, &QPushButton::clicked, this, [this] {
       QMessageBox box(QMessageBox::Information, t("main.about.title"),
-          QString("<h2>DGLabVrcOsc</h2>v" DGLAB_VERSION
-                  " · Autumn零二<br>C++17 / Qt %1 · "
-                  "BSD-3-Clause")
-              .arg(qVersion()), QMessageBox::Ok, this);
-      auto check = box.addButton(t("main.update.check"), QMessageBox::ActionRole);
+                      QString("<h2>DGLabVrcOsc</h2>v" DGLAB_VERSION
+                              " · Autumn零二<br>C++17 / Qt %1 · "
+                              "BSD-3-Clause")
+                          .arg(qVersion()),
+                      QMessageBox::Ok, this);
+      auto check =
+          box.addButton(t("main.update.check"), QMessageBox::ActionRole);
       box.exec();
       if (box.clickedButton() == check)
         updater.check(true);
@@ -245,11 +246,10 @@ public:
     network();
     controls();
     mappings();
-    heart = new HeartPage(
-        this, [this] { restore(); }, data);
+    heart = new HeartPage(this, [this] { restore(); });
     heart->requestScan = [this] { requestScan(); };
     setupSharing();
-    pages->addWidget(heart);
+    pages->addWidget(UiKit::scroll(heart));
     connect(language, &QComboBox::currentIndexChanged, this, [this](int i) {
       lang = QStringList{"en", "zh", "ja"}[i];
       translate();
@@ -286,7 +286,27 @@ public:
   }
   void network() {
     auto root = page();
-    auto l = card(root, "network_tab.title");
+    auto heading = UiKit::titleBox(root, "01   CONNECTION",
+                                   bindText(new QLabel, "network_tab.title"));
+    mode->setParent(this);
+    mode->hide();
+    auto tabs = new QButtonGroup(this);
+    bindText(bleTab, "ble.name");
+    for (auto tab : {bleTab, wsTab}) {
+      tab->setObjectName("segment");
+      tab->setCheckable(true);
+      tabs->addButton(tab);
+      heading->addWidget(tab);
+      connect(tab, &QPushButton::clicked, this,
+              [this, tab] { mode->setCurrentIndex(tab == bleTab ? 1 : 0); });
+    }
+    auto l = card(root);
+    auto lower = new QHBoxLayout;
+    lower->setSpacing(14);
+    root->addLayout(lower);
+    auto limits = card(lower, "ui.limits", 1);
+    limitsCard = limits->parentWidget();
+    auto osc = card(lower, "ui.osc", 1);
     QMap<QString, QString> cfg;
     for (auto s : readFile("settings.yml").split('\n'))
       cfg[s.section(':', 0, 0)] = s.section(':', 1).trimmed();
@@ -317,7 +337,7 @@ public:
     oscPort->setValue(cfg.value("osc_port", "9001").toInt());
     mode->addItems({"WebSocket", "BLE"});
     mode->setCurrentIndex(1);
-    field(l, "ble.mode", mode);
+    ip->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     l->addWidget(webFields);
     auto web = new QVBoxLayout(webFields);
     web->setContentsMargins(0, 0, 0, 0);
@@ -326,17 +346,21 @@ public:
     field(web, "network_tab.websocket_port", port);
 
     auto hint = bindText(new QLabel, "network_tab.hint_same_subnet");
-    hint->setStyleSheet(style("network", "HINT"));
+    hint->setWordWrap(true);
     web->addWidget(hint);
-    setupBle(l, cfg);
-    field(l, "network_tab.osc_port", oscPort);
-    line(l);
-    auto r = new QHBoxLayout;
-    l->addLayout(r);
-    r->addWidget(bindText(new QLabel, "network_tab.status", "", ":"));
-    r->addWidget(status, 1);
-    start->setStyleSheet(style("network", "CONNECT_BTN"));
-    l->addWidget(start);
+    setupBle(l, limits, cfg);
+    field(osc, "network_tab.osc_port", oscPort);
+    line(osc);
+    osc->addWidget(bindText(new QLabel, "network_tab.status"));
+    osc->addWidget(status);
+    osc->addStretch();
+    auto actions = new QHBoxLayout;
+    l->addLayout(actions);
+    actions->addWidget(scanBle);
+    actions->addWidget(bindDevice);
+    actions->addWidget(forget);
+    actions->addStretch();
+    actions->addWidget(start);
     auto q = card(root);
     q->setContentsMargins(14, 10, 14, 10);
     q->setSpacing(6);
@@ -350,7 +374,6 @@ public:
     auto scan = bindText(new QLabel, "network_tab.scan_hint");
     scan->setAlignment(Qt::AlignCenter);
     scan->setWordWrap(true);
-    scan->setStyleSheet(style("network", "HINT"));
     q->addWidget(scan);
     root->addStretch();
     connect(start, &QPushButton::clicked, this, [this] {
@@ -415,30 +438,24 @@ public:
     pendingBind.clear();
     updateStatus();
   }
-  void setupBle(QVBoxLayout *layout, const QMap<QString, QString> &cfg) {
+  void setupBle(QVBoxLayout *layout, QVBoxLayout *limits,
+                const QMap<QString, QString> &cfg) {
     layout->addWidget(bleFields);
     auto l = new QVBoxLayout(bleFields);
     l->setContentsMargins(0, 0, 0, 0);
     l->setSpacing(8);
-    auto row = new QHBoxLayout;
-    l->addLayout(row);
-    auto title = bindText(new QLabel, "ble.device", "", ":");
-    title->setMinimumWidth(110);
-    row->addWidget(title);
-    devices->setStyleSheet(style("network", "VALUE"));
-    row->addWidget(devices, 1);
-    scanBle->setStyleSheet(style("network", "CONNECT_BTN"));
-    row->addWidget(bindText(scanBle, "ble.scan"));
+    auto title = bindText(new QLabel, "ble.device");
+    title->setObjectName("section");
+    l->addWidget(title);
+    devices->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    devices->setMinimumHeight(40);
+    l->addWidget(devices);
+    bindText(scanBle, "ble.scan");
     QBluetoothAddress address(cfg["ble_device"]);
     if (!address.isNull())
       bound = address.toString();
-    auto pairRow = new QHBoxLayout;
-    l->addLayout(pairRow);
-    pairRow->addWidget(binding, 1);
-    for (auto b : {bindDevice, forget}) {
-      pairRow->addWidget(b);
-      b->setStyleSheet(style("osc", "REMOVE_BUTTON"));
-    }
+    binding->setObjectName("muted");
+    l->addWidget(binding);
     bindText(bindDevice, "ble.bind");
     bindText(forget, "ble.forget");
     connect(bindDevice, &QPushButton::clicked, this, [this] {
@@ -458,13 +475,19 @@ public:
     for (int i : {0, 1}) {
       caps[i]->setRange(0, 200);
       caps[i]->setValue(cfg.value(i ? "ble_b" : "ble_a", "50").toInt());
-      field(l, "ble.limit", caps[i], i ? "B " : "A ");
-      caps[i]->setStyleSheet(style("network", "VALUE"));
+      auto row = new QHBoxLayout;
+      limits->addLayout(row);
+      row->addWidget(UiKit::badge(i));
+      row->addWidget(bindText(new QLabel, "ble.limit"), 1);
+      caps[i]->setFixedWidth(92);
+      row->addWidget(caps[i]);
       connect(caps[i], &QSpinBox::valueChanged, this, &Window::saveSettings);
     }
     auto hint = bindText(new QLabel, "ble.hint");
     hint->setWordWrap(true);
-    l->addWidget(hint);
+    hint->setObjectName("muted");
+    limits->addWidget(hint);
+    limits->addStretch();
     connect(mode, &QComboBox::currentIndexChanged, this, [this] {
       launchScan = false;
       issue = {};
@@ -533,8 +556,9 @@ public:
       if (addr == bound)
         match = devices->count();
       const auto label = model == CoyoteModel::V2 ? "2.0" : "3.0";
-      devices->addItem(QString("DG-LAB %1 · %2 · %3").arg(label, info.name(), addr),
-                       QVariant::fromValue(info));
+      devices->addItem(
+          QString("DG-LAB %1 · %2 · %3").arg(label, info.name(), addr),
+          QVariant::fromValue(info));
     }
     scanning = false;
     if (match >= 0)
@@ -552,29 +576,51 @@ public:
   }
   void controls() {
     auto root = page();
-    auto l = card(root, "controller_tab.title");
+    auto header = UiKit::titleBox(root, "02   CONTROLLER",
+                                  bindText(new QLabel, "controller_tab.title"));
+    panelLabel->setStyleSheet(
+        "color:#98dfa4;background:#25362a;padding:6px 12px;border-radius:12px");
+    header->addWidget(panelLabel);
+    auto channels = new QHBoxLayout;
+    auto bottom = new QHBoxLayout;
+    for (auto pair : {channels, bottom}) {
+      pair->setSpacing(14);
+      root->addLayout(pair);
+    }
+    auto steps = card(bottom, "ui.steps", 1);
+    auto cmd = card(bottom, "controller_tab.command_sources", 1);
     for (int i : {0, 1, 2, 3}) {
-      if (i == 2) {
-        line(l);
-        l->addWidget(bindText(chat, "controller_tab.enable_chatbox"));
-        for (int c : {0, 1}) {
-          wave[c] = new QComboBox;
-          for (auto name : data["waves"].toArray())
-            wave[c]->addItem(name.toString());
-          field(l, "controller_tab.waveform", wave[c], c ? "B " : "A ");
-          connect(wave[c], &QComboBox::currentIndexChanged, this,
-                  [this, c] { sendWave(c); });
-        }
-        line(l);
-      }
       levels[i] = new QLabel;
-      levels[i]->setStyleSheet("color:#e0e0e0;font-size:13px");
-      l->addWidget(levels[i]);
-      auto s = slider[i] = new QSlider(Qt::Horizontal);
-      s->setStyleSheet(style("controller", "SLIDER"));
+      auto s = slider[i] = new UiKit::Slider;
+      if (i == 1)
+        s->setObjectName("blue");
+      if (i < 2) {
+        auto box = card(channels, "", 1);
+        auto top = new QHBoxLayout;
+        box->addLayout(top);
+        top->addWidget(UiKit::badge(i));
+        top->addWidget(bindText(new QLabel, "ui.channel", i ? "B " : "A "), 1);
+        interaction[i] = bindText(new UiKit::Switch, "ui.interaction");
+        top->addWidget(interaction[i]);
+        auto values = new QHBoxLayout;
+        box->addLayout(values);
+        values->addWidget(levels[i], 1);
+        wave[i] = new QComboBox;
+        for (auto name : data["waves"].toArray())
+          wave[i]->addItem(name.toString());
+        values->addWidget(wave[i]);
+        box->addWidget(s);
+        previews[i] = new UiKit::WavePreview(i);
+        box->addWidget(previews[i]);
+        connect(wave[i], &QComboBox::currentIndexChanged, this,
+                [this, i] { sendWave(i); });
+        sendWave(i);
+      } else {
+        steps->addWidget(levels[i]);
+        steps->addWidget(s);
+      }
       s->setRange(i < 2 ? 0 : i == 2 ? 5 : 1, i == 3 ? 50 : 100);
       s->setValue(i < 2 ? 0 : i == 2 ? 30 : 5);
-      l->addWidget(s);
       connect(s, &QSlider::valueChanged, this, [this, i, s](int v) {
         if (i < 2 && gui->isChecked())
           bridge.strength(i, v);
@@ -583,26 +629,11 @@ public:
         updateLabels();
       });
     }
-    auto cmd = card(root, "controller_tab.command_sources");
     cmd->addWidget(bindText(gui, "controller_tab.enable_gui_control"));
-    auto r = new QHBoxLayout;
-    cmd->addLayout(r);
-    r->addWidget(bindText(panel, "controller_tab.enable_soundpad"));
-    r->addWidget(panelLabel);
-    r->addStretch();
+    cmd->addWidget(bindText(panel, "controller_tab.enable_soundpad"));
     line(cmd);
-    cmd->addWidget(
-        bindText(new QLabel, "controller_tab.enable_interaction", "", ":"));
-    r = new QHBoxLayout;
-    cmd->addLayout(r);
-    for (int c : {0, 1}) {
-      interaction[c] = bindText(
-          new QCheckBox, "controller_tab.interaction_control", c ? "B " : "A ");
-      r->addWidget(interaction[c]);
-    }
-    r->addStretch();
+    cmd->addWidget(bindText(chat, "ui.chat"));
     for (auto w : {chat, gui, panel, interaction[0], interaction[1]}) {
-      w->setStyleSheet(style("controller", "CHECKBOX"));
       w->setChecked(w != chat);
     }
     root->addStretch();
@@ -628,32 +659,77 @@ public:
     if (!saveFile("osc_addresses.yml", s.isEmpty() ? "[]\n" : s))
       QMessageBox::warning(this, "DG-LAB", "osc_addresses.yml 写入失败");
   }
+  void applyFilter() {
+    for (int i = 0; i < rows.size(); ++i) {
+      auto m = rows[i];
+      bool visible = m->address->text().contains(search->text().trimmed(),
+                                                 Qt::CaseInsensitive) &&
+                     (!filter || m->enabled[filter - 1]->isChecked());
+      list->item(i)->setHidden(!visible);
+    }
+    if (list->currentItem() && list->currentItem()->isHidden())
+      list->setCurrentRow(-1);
+  }
   void addRow(QString source) {
-    auto m = new Mapping(data["osc"].toObject(), source);
+    auto m = new Mapping(source);
     rows.append(m);
     m->translate(data[lang].toObject()["osc_tab"].toObject());
     auto item = new QListWidgetItem(list);
     list->setItemWidget(item, m);
-    item->setSizeHint(m->sizeHint() + QSize(0, 24));
-    m->edited = [this, m, item] {
-      item->setSizeHint(m->sizeHint() + QSize(0, 24));
+    m->resized = [this, m, item] {
+      m->layout()->invalidate();
+      item->setSizeHint(QSize(0, m->sizeHint().height() + 6));
+      list->setCurrentItem(item);
+      list->scrollToItem(item);
+    };
+    item->setSizeHint(QSize(0, m->sizeHint().height() + 6));
+    m->edited = [this, m] {
+      m->translate(data[lang].toObject()["osc_tab"].toObject());
+      m->resized();
       saveMappings();
     };
+    connect(m->address, &QLineEdit::editingFinished, this,
+            &Window::applyFilter);
+    for (auto check : m->enabled)
+      connect(check, &QCheckBox::toggled, this, &Window::applyFilter);
   }
   void mappings() {
-    auto l = card(page());
-    l->addWidget(list, 1);
-    list->setStyleSheet(style("osc", "LIST"));
-    list->setSpacing(3);
-    auto row = new QHBoxLayout;
-    l->addLayout(row);
-    auto add = bindText(new QPushButton, "osc_tab.add"),
+    auto l = page();
+    auto row = UiKit::titleBox(l, "03   OSC MAPPING",
+                               bindText(new QLabel, "osc_tab.title"));
+    auto add = bindText(new QPushButton, "osc_tab.add", "＋  "),
          remove = bindText(new QPushButton, "osc_tab.remove");
-    add->setStyleSheet(style("osc", "ADD_BUTTON"));
-    remove->setStyleSheet(style("osc", "REMOVE_BUTTON"));
-    row->addWidget(add);
+    add->setObjectName("primary");
     row->addWidget(remove);
-    row->addStretch();
+    row->addWidget(add);
+    auto tools = new QHBoxLayout;
+    l->addLayout(tools);
+    search->setClearButtonEnabled(true);
+    tools->addWidget(search, 1);
+    connect(search, &QLineEdit::textChanged, this, &Window::applyFilter);
+    auto group = new QButtonGroup(this);
+    for (int i : {0, 1, 2}) {
+      auto button = filters[i] = new QPushButton;
+      button->setCheckable(true);
+      button->setObjectName("segment");
+      button->setChecked(i == 0);
+      if (i)
+        bindText(button, "ui.channel", i == 1 ? "A " : "B ");
+      else
+        bindText(button, "ui.all");
+      group->addButton(button, i);
+      tools->addWidget(button);
+    }
+    connect(group, &QButtonGroup::idClicked, this, [this](int i) {
+      filter = i;
+      applyFilter();
+    });
+    l->addWidget(list, 1);
+    list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    list->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    remove->setEnabled(false);
+    connect(list, &QListWidget::currentRowChanged, this,
+            [remove](int i) { remove->setEnabled(i >= 0); });
     QString file = "osc_addresses.yml";
     if (!QFile::exists(file))
       file = ":/" + file;
@@ -661,7 +737,10 @@ public:
     for (int i = 1; i < entries.size(); i++)
       addRow(entries[i]);
     connect(add, &QPushButton::clicked, this, [this] {
+      search->clear();
+      filters[0]->click();
       addRow("");
+      rows.last()->open(true);
       list->setCurrentRow(rows.size() - 1);
       list->scrollToBottom();
       rows.last()->address->setFocus();
@@ -669,7 +748,7 @@ public:
     });
     connect(remove, &QPushButton::clicked, this, [this] {
       int i = list->currentRow();
-      if (i < 0)
+      if (i < 0 || list->item(i)->isHidden())
         return;
       rows.removeAt(i);
       delete list->takeItem(i);
@@ -688,8 +767,12 @@ public:
                  w->property("suffix").toString();
       w->setProperty("text", str);
     }
-    for (auto m : rows)
+    search->setPlaceholderText(t("ui.search"));
+    for (int i = 0; i < rows.size(); ++i) {
+      auto m = rows[i];
       m->translate(data[lang].toObject()["osc_tab"].toObject());
+      list->item(i)->setSizeHint(QSize(0, m->sizeHint().height() + 6));
+    }
     updateStatus();
     updateLabels();
   }
@@ -699,14 +782,30 @@ public:
     webFields->setVisible(!bluetooth());
     bleFields->setVisible(bluetooth());
     mode->setEnabled(!started);
+    bleTab->setChecked(bluetooth());
+    wsTab->setChecked(!bluetooth());
+    limitsCard->setVisible(bluetooth());
+    limitsCard->setEnabled(!started && !scanning);
+    for (auto tab : {bleTab, wsTab})
+      tab->setEnabled(!started && !scanning);
+    for (auto b : {scanBle, bindDevice, forget})
+      b->setVisible(bluetooth());
+    scanBle->setEnabled(!started && !scanning);
+    const QString actionStyle = started ? "danger" : "primary";
+    if (start->objectName() != actionStyle) {
+      start->setObjectName(actionStyle);
+      start->style()->unpolish(start);
+      start->style()->polish(start);
+    }
     oscPort->setEnabled(!started);
     webFields->setEnabled(!started);
     bleFields->setEnabled(!started && !scanning);
     binding->setText(bound.isEmpty() ? t("ble.none")
                                      : t("ble.bound") + "  " + bound);
-    bindDevice->setEnabled(!selectedAddress().isEmpty() &&
+    bindDevice->setEnabled(!started && !scanning &&
+                           !selectedAddress().isEmpty() &&
                            selectedAddress() != bound);
-    forget->setEnabled(!bound.isEmpty());
+    forget->setEnabled(!started && !scanning && !bound.isEmpty());
     devices->setPlaceholderText(t("ble.choose"));
     mode->setItemText(1, t("ble.name"));
     start->setEnabled(started || !bluetooth() ||
@@ -716,7 +815,7 @@ public:
                                    : "network_tab.generate_qr"));
     const bool hasIssue = bluetooth() && !issue.reason.isEmpty();
     QString state = hasIssue          ? "error"
-                    : on                ? "online"
+                    : on              ? "online"
                     : started         ? "connecting"
                     : error.isEmpty() ? "offline"
                                       : "error";
@@ -740,26 +839,29 @@ public:
     if (hasIssue)
       status->setText(issue.message(data[lang].toObject()["heart"].toObject()));
     status->setWordWrap(true);
-    status->setStyleSheet(data["network"]
-                              .toObject()["STATUS_TEXT_" + state.toUpper()]
-                              .toString());
+    status->setStyleSheet(QString("font-size:12px;font-weight:600;color:%1")
+                              .arg(on                             ? "#98dfa4"
+                                   : hasIssue || !error.isEmpty() ? "#ffa598"
+                                                                  : "#ffc064"));
     dot->setStyleSheet(QString("border-radius:5px;background:") +
-                       (on ? "#2ecc71" : "#e74c3c"));
+                       (on ? "#98dfa4" : "#e74c3c"));
     QString sidebarStatus =
         t(on ? "main.status.online" : "main.status.offline");
     if (on && bridge.ble && power >= 0)
       sidebarStatus += QString(" · %1%").arg(power);
     side->setText(sidebarStatus);
     side->setStyleSheet(QString("font-size:11px;color:") +
-                        (on ? "#2ecc71" : "#888"));
+                        (on ? "#98dfa4" : "#888"));
   }
   void updateLabels() {
     for (int i : {0, 1})
-      levels[i]->setText(QString(i ? "B " : "A ") +
-                         t("controller_tab.intensity") +
-                         QString(": %1 / %2")
-                             .arg(slider[i]->value())
-                             .arg(slider[i]->maximum()));
+      levels[i]->setText(
+          QString(
+              "<span style='font-size:32px;color:%1;font-weight:600'>%2</span>"
+              "<span style='color:#aeb3b5'> / %3</span>")
+              .arg(UiKit::tone(i).name())
+              .arg(slider[i]->value())
+              .arg(slider[i]->maximum()));
     for (int i : {2, 3})
       levels[i]->setText(t(i == 2 ? "controller_tab.strength_step"
                                   : "controller_tab.adjust_step") +
@@ -769,8 +871,11 @@ public:
                                       : t("controller_tab.not_set")));
   }
   void sendWave(int c) {
-    bridge.pulse(
-        c, data["samples"].toArray().at(wave[c]->currentIndex()).toArray());
+    const auto samples =
+        data["samples"].toArray().at(wave[c]->currentIndex()).toArray();
+    previews[c]->samples = samples;
+    previews[c]->update();
+    bridge.pulse(c, samples);
   }
   QString chatText() const {
     QStringList lines;

@@ -1,6 +1,7 @@
 #pragma once
 #include "bluetooth/blediagnostic.h"
 #include "pulsetray.h"
+#include "uikit.h"
 #include <QtBluetooth/QBluetoothDeviceInfo>
 #include <QtBluetooth/QLowEnergyController>
 #include <QtBluetooth/QLowEnergyService>
@@ -13,7 +14,7 @@ public:
   QString past, now;
   HeartChart() {
     clock.start();
-    setMinimumHeight(145);
+    setMinimumHeight(130);
   }
   double seconds() const { return clock.elapsed() / 1000.; }
   void prune(double at);
@@ -27,6 +28,7 @@ class HeartPage final : public QWidget {
   QLabel *diagnostic = new QLabel;
   QString stage;
   QString state = "idle", lastTime;
+  QLabel *share = new QLabel, *background = new QLabel;
   QLabel *header = new QLabel, *hint = new QLabel, *unit = new QLabel,
          *trend = new QLabel;
   QTimer watchdog, retry, refresh;
@@ -41,7 +43,7 @@ class HeartPage final : public QWidget {
   QString t(const QString &key) const { return words.value(key).toString(); }
 
 public:
-  QCheckBox *automatic = new QCheckBox, *overlay = new QCheckBox;
+  QCheckBox *automatic = new UiKit::Switch, *overlay = new UiKit::Switch;
   QComboBox *devices = new QComboBox;
   QPushButton *button = new QPushButton;
   QLabel *status = new QLabel, *value = new QLabel("—");
@@ -50,13 +52,12 @@ public:
   bool active = false, waiting = false;
   std::function<void()> requestScan;
   std::function<void(int)> reading;
-  QCheckBox *oscEnabled = new QCheckBox, *chatEnabled = new QCheckBox;
+  QCheckBox *oscEnabled = new UiKit::Switch, *chatEnabled = new UiKit::Switch;
   QLineEdit *oscName = new QLineEdit;
   QLabel *oscHint = new QLabel;
   static QString address(QString name);
   void showAddress();
-  HeartPage(QWidget *window, std::function<void()> restore,
-            const QJsonObject &styles);
+  HeartPage(QWidget *window, std::function<void()> restore);
   ~HeartPage() override { stop(); }
   bool trayAvailable() const { return tray->available(); }
   void translate(const QJsonObject &dict);

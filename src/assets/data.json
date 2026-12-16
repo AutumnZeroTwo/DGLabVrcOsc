@@ -1,5 +1,15 @@
 {
   "en": {
+    "ui": {
+      "limits": "Channel limits",
+      "osc": "OSC connection",
+      "steps": "Intensity steps",
+      "channel": "channel",
+      "interaction": "Interaction",
+      "chat": "ChatBox · Heart rate and device",
+      "all": "All",
+      "search": "Search name or OSC address"
+    },
     "main": {
       "title": "DGLabVrcOsc",
       "tabs": {
@@ -112,6 +122,8 @@
       "active": "Output and OSC enabled"
     },
     "heart": {
+      "sharing": "Share heart rate",
+      "background": "Background",
       "title": "BandPulse · Heart rate",
       "open": "Open DGLabVrcOsc",
       "auto": "Start at login",
@@ -183,6 +195,16 @@
     }
   },
   "ja": {
+    "ui": {
+      "limits": "チャンネル上限",
+      "osc": "OSC 接続",
+      "steps": "強度調整",
+      "channel": "チャンネル",
+      "interaction": "連動",
+      "chat": "ChatBox に心拍と状態を表示",
+      "all": "すべて",
+      "search": "名前または OSC アドレスを検索"
+    },
     "main": {
       "title": "DGLabVrcOsc",
       "tabs": {
@@ -295,6 +317,8 @@
       "active": "出力・OSC 有効"
     },
     "heart": {
+      "sharing": "心拍の共有",
+      "background": "バックグラウンド",
       "title": "BandPulse · 心拍数",
       "open": "DGLabVrcOsc を開く",
       "auto": "ログイン時に起動",
@@ -366,6 +390,16 @@
     }
   },
   "zh": {
+    "ui": {
+      "limits": "通道上限",
+      "osc": "OSC 连接",
+      "steps": "强度步进",
+      "channel": "通道",
+      "interaction": "交互控制",
+      "chat": "ChatBox 显示心率和郊狼状态",
+      "all": "全部",
+      "search": "搜索参数名称或 OSC 地址"
+    },
     "main": {
       "title": "DGLabVrcOsc",
       "tabs": {
@@ -478,6 +512,8 @@
       "active": "输出及 OSC 已启用"
     },
     "heart": {
+      "sharing": "心率分享",
+      "background": "后台运行",
       "title": "BandPulse · 实时心率",
       "open": "打开 DGLabVrcOsc",
       "auto": "开机自启动",
@@ -772,38 +808,5 @@
       "0a0a0a0a00000000",
       "0000000000000000"
     ]
-  ],
-  "controller": {
-    "CARD_STYLE": "\n    QFrame {\n        background-color: #2d2d30;\n        border-radius: 10px;\n        padding: 10px;\n    }\n",
-    "LABEL_STYLE": "color: #aaaaaa; font-size: 12px; background: transparent;",
-    "VALUE_STYLE": "\n    QComboBox {\n        background-color: #3c3f43;\n        color: #e0e0e0;\n        border: 1px solid #555;\n        border-radius: 6px;\n        padding: 6px 10px;\n        font-size: 13px;\n        min-height: 24px;\n    }\n    QComboBox:hover {\n        border-color: #007acc;\n    }\n    QComboBox:focus {\n        border-color: #007acc;\n    }\n    QComboBox::drop-down {\n        border: none;\n        width: 24px;\n    }\n    QComboBox QAbstractItemView {\n        background-color: #3c3f43;\n        color: #e0e0e0;\n        selection-background-color: #007acc;\n    }\n",
-    "HINT_STYLE": "color: #666666; font-size: 11px; background: transparent;",
-    "SEPARATOR_STYLE": "color: #444; background: transparent;",
-    "SLIDER_STYLE": "\n    QSlider::groove:horizontal {\n        height: 4px;\n        background: #3c3f43;\n        border-radius: 2px;\n    }\n    QSlider::handle:horizontal {\n        background: #007acc;\n        width: 14px;\n        height: 14px;\n        margin: -5px 0;\n        border-radius: 7px;\n    }\n    QSlider::handle:horizontal:hover {\n        background: #1a8ad4;\n    }\n    QSlider::sub-page:horizontal {\n        background: #007acc;\n        border-radius: 2px;\n    }\n",
-    "CHECKBOX_STYLE": "\n    QCheckBox {\n        color: #e0e0e0;\n        font-size: 13px;\n        spacing: 8px;\n        background: transparent;\n    }\n    QCheckBox::indicator {\n        width: 16px;\n        height: 16px;\n        border: 2px solid #555;\n        border-radius: 4px;\n        background-color: #3c3f43;\n    }\n    QCheckBox::indicator:checked {\n        background-color: #007acc;\n        border-color: #007acc;\n    }\n    QCheckBox::indicator:hover {\n        border-color: #007acc;\n    }\n"
-  },
-  "network": {
-    "CARD_STYLE": "\n    QFrame {\n        background-color: #2d2d30;\n        border-radius: 10px;\n        padding: 10px;\n    }\n",
-    "LABEL_STYLE": "color: #aaaaaa; font-size: 12px; background: transparent;",
-    "VALUE_STYLE": "\n    QComboBox, QSpinBox {\n        background-color: #3c3f43;\n        color: #e0e0e0;\n        border: 1px solid #555;\n        border-radius: 6px;\n        padding: 6px 10px;\n        font-size: 13px;\n        min-height: 24px;\n    }\n    QComboBox:hover, QSpinBox:hover {\n        border-color: #007acc;\n    }\n    QComboBox:focus, QSpinBox:focus {\n        border-color: #007acc;\n    }\n    QComboBox::drop-down {\n        border: none;\n        width: 24px;\n    }\n    QComboBox QAbstractItemView {\n        background-color: #3c3f43;\n        color: #e0e0e0;\n        selection-background-color: #007acc;\n    }\n",
-    "HINT_STYLE": "color: #666666; font-size: 11px; background: transparent;",
-    "STATUS_TEXT_OFFLINE": "color: #e74c3c; font-size: 13px; font-weight: bold; background: transparent;",
-    "STATUS_TEXT_CONNECTING": "color: #f39c12; font-size: 13px; font-weight: bold; background: transparent;",
-    "STATUS_TEXT_ONLINE": "color: #2ecc71; font-size: 13px; font-weight: bold; background: transparent;",
-    "STATUS_TEXT_ERROR": "color: #e74c3c; font-size: 13px; font-weight: bold; background: transparent;",
-    "CONNECT_BTN_STYLE": "\n    QPushButton {\n        background-color: #007acc;\n        color: white;\n        border: none;\n        border-radius: 6px;\n        padding: 7px 20px;\n        font-size: 13px;\n        font-weight: bold;\n        min-height: 16px;\n    }\n    QPushButton:hover {\n        background-color: #1a8ad4;\n    }\n    QPushButton:pressed {\n        background-color: #005f9e;\n    }\n    QPushButton:disabled {\n        background-color: #3c3f43;\n        color: #666666;\n    }\n"
-  },
-  "osc": {
-    "CARD_STYLE": "\n    QFrame {\n        background-color: #2d2d30;\n        border-radius: 10px;\n        padding: 10px;\n    }\n",
-    "LABEL_STYLE": "color: #aaaaaa; font-size: 12px; background: transparent;",
-    "HINT_STYLE": "color: #666666; font-size: 11px; background: transparent;",
-    "SEPARATOR_STYLE": "color: #444; background: transparent;",
-    "INPUT_STYLE": "\n    QLineEdit {\n        background-color: #3c3f43;\n        color: #e0e0e0;\n        border: 1px solid #555;\n        border-radius: 6px;\n        padding: 6px 10px;\n        font-size: 13px;\n        min-height: 24px;\n    }\n    QLineEdit:hover {\n        border-color: #007acc;\n    }\n    QLineEdit:focus {\n        border-color: #007acc;\n    }\n",
-    "BUTTON_STYLE": "\n    QPushButton {\n        background-color: #3c3f43;\n        color: #e0e0e0;\n        border: 1px solid #555;\n        border-radius: 6px;\n        padding: 6px 16px;\n        font-size: 13px;\n        min-height: 16px;\n    }\n    QPushButton:hover {\n        background-color: #454950;\n        border-color: #007acc;\n    }\n    QPushButton:pressed {\n        background-color: #33363a;\n    }\n",
-    "ADD_BUTTON_STYLE": "\n    QPushButton {\n        background-color: #007acc;\n        color: white;\n        border: none;\n        border-radius: 6px;\n        padding: 6px 16px;\n        font-size: 13px;\n        font-weight: bold;\n        min-height: 16px;\n    }\n    QPushButton:hover {\n        background-color: #1a8ad4;\n    }\n    QPushButton:pressed {\n        background-color: #005f9e;\n    }\n",
-    "REMOVE_BUTTON_STYLE": "\n    QPushButton {\n        background-color: #3c3f43;\n        color: #e0e0e0;\n        border: 1px solid #555;\n        border-radius: 6px;\n        padding: 6px 16px;\n        font-size: 13px;\n        min-height: 16px;\n    }\n    QPushButton:hover {\n        background-color: #c0392b;\n        border-color: #e74c3c;\n        color: white;\n    }\n    QPushButton:pressed {\n        background-color: #a93226;\n    }\n",
-    "CHECKBOX_STYLE": "\n    QCheckBox {\n        color: #e0e0e0;\n        font-size: 13px;\n        spacing: 8px;\n        background: transparent;\n    }\n    QCheckBox::indicator {\n        width: 16px;\n        height: 16px;\n        border: 2px solid #555;\n        border-radius: 4px;\n        background-color: #3c3f43;\n    }\n    QCheckBox::indicator:checked {\n        background-color: #007acc;\n        border-color: #007acc;\n    }\n    QCheckBox::indicator:hover {\n        border-color: #007acc;\n    }\n",
-    "SLIDER_STYLE": "\n    QSlider::groove:horizontal {\n        height: 4px;\n        background: #3c3f43;\n        border-radius: 2px;\n    }\n    QSlider::handle:horizontal {\n        background: #007acc;\n        width: 12px;\n        height: 12px;\n        margin: -4px 0;\n        border-radius: 6px;\n    }\n    QSlider::handle:horizontal:hover {\n        background: #1a8ad4;\n    }\n    QSlider::sub-page:horizontal {\n        background: #007acc;\n        border-radius: 2px;\n    }\n",
-    "LIST_STYLE": "\n    QListWidget {\n        background-color: transparent;\n        border: none;\n        outline: none;\n    }\n    QListWidget::item {\n        background-color: #252528;\n        border: 1px solid #3c3f43;\n        border-radius: 8px;\n        padding: 4px;\n        margin-bottom: 4px;\n    }\n    QListWidget::item:selected {\n        border-color: #007acc;\n        background-color: #2a2d31;\n    }\n    QListWidget::item:hover {\n        border-color: #555;\n    }\n"
-  }
+  ]
 }
