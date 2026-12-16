@@ -41,6 +41,7 @@
         "failed": "Update check or installation failed. Open the releases page?"
       },
       "about": {
+        "license": "Original work: noncommercial use only · See LICENSE",
         "title": "About",
         "author": "by"
       }
@@ -243,6 +244,7 @@
         "failed": "更新の確認またはインストールに失敗しました。配布ページを開きますか？"
       },
       "about": {
+        "license": "独自部分は非商用利用限定 · LICENSE 参照",
         "title": "バージョン情報",
         "author": "by"
       }
@@ -445,6 +447,7 @@
         "failed": "检查更新或安装失败，是否打开发布页面手动下载？"
       },
       "about": {
+        "license": "原创部分仅限非商业使用 · 详见 LICENSE",
         "title": "关于",
         "author": "by"
       }

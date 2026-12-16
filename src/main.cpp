@@ -250,9 +250,9 @@ public:
     connect(about, &QPushButton::clicked, this, [this] {
       QMessageBox box(QMessageBox::Information, t("main.about.title"),
                       QString("<h2>DGLabVrcOsc</h2>v" DGLAB_VERSION
-                              " · Autumn零二<br>C++17 / Qt %1 · "
-                              "BSD-3-Clause")
-                          .arg(qVersion()),
+                              " · Autumn零二<br>C++17 / Qt %1<br>"
+                              "Copyright (c) 2026 AutumnZeroTwo<br>%2")
+                          .arg(qVersion(), t("main.about.license").toHtmlEscaped()),
                       QMessageBox::Ok, this);
       auto check =
           box.addButton(t("main.update.check"), QMessageBox::ActionRole);

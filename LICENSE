@@ -1,61 +1,47 @@
-BSD 3-Clause License
+DGLabVrcOsc 非商业源代码许可协议
 
-Copyright (c) 2024, vrc.cc
+Copyright (c) 2026 AutumnZeroTwo
 
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met:
+一、适用范围
 
-1. Redistributions of source code must retain the above copyright notice, this
-   list of conditions and the following disclaimer.
+本许可适用于本次许可变更及其后以本许可发布的 DGLabVrcOsc 中，由
+AutumnZeroTwo 享有著作权并有权授权的原创代码、文档和资源（下称“本作品”）。
+第三方材料按其各自许可使用，详见 THIRD_PARTY_NOTICES.md。
+本许可不撤销或限制任何人依据此前版本许可已取得的权利。
+法律允许无需许可的行为不受本许可限制。
 
-2. Redistributions in binary form must reproduce the above copyright notice,
-   this list of conditions and the following disclaimer in the documentation
-   and/or other materials provided with the distribution.
+二、非商业授权
 
-3. Neither the name of the copyright holder nor the names of its
-   contributors may be used to endorse or promote products derived from
-   this software without specific prior written permission.
+遵守以下条件时，任何人均可在全球范围内免费、非独占地使用、学习、
+复制和修改本作品，并可免费分发原版或修改版的源码与可执行文件。
+仅自行使用且未向他人分发的修改，无需公开源码。
 
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
-AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+三、禁止未经授权的商业使用
 
----
+未经相关权利人事先书面授权，不得以获取商业利益或金钱报酬为主要目的
+使用、复制、修改或分发本作品。禁止出售、倒卖、收费下载、付费解锁、
+纳入付费会员权益、与收费产品捆绑销售，或将本作品作为收费服务的一部分。
+免费提供下载不免除其他非商业使用条件。
 
-This project also includes code from the following third-party project:
+四、再分发与源码公开
 
-BSD 3-Clause License
+1. 分发原版或修改版时，必须随附本许可全文，保留适用的版权声明、
+   第三方许可和免责声明。不得冒用原作者名义或暗示获得其背书。
+2. 分发修改版时，必须清楚注明修改者、修改日期和主要改动，且以本许可
+   许可修改后的本作品，不得对接收者行使本许可授予的权利附加限制。
+3. 向他人分发修改版时，须同时向公众免费提供与所分发版本完全对应的
+   可编辑源代码、构建脚本及必要的构建说明。须在发布说明或随附文档中
+   标明可公开访问且无需付费的源码获取地址，并在分发期间保持可用。
+   公开发布的源码包本身已包含上述全部材料时，可直接注明该包的地址。
+   无需附加通用开发工具、个人凭据或与本作品无关的独立程序。
+4. 上述条件仅适用于有权按本许可授权的部分，不改变第三方材料的许可。
+   本许可不对独立第三方组件的修改、调试、替换或重新链接施加额外限制。
 
-Copyright (c) 2024, Ljzd-PRO, https://github.com/Ljzd-PRO/PyDGLab-WS
+五、终止与免责
 
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met:
+违反本许可时，本许可授予的权利自动终止。终止不影响其他遵守许可的
+接收者已获得的权利。未明确授予的权利由相应权利人保留。
 
-1. Redistributions of source code must retain the above copyright notice, this
-   list of conditions and the following disclaimer.
-
-2. Redistributions in binary form must reproduce the above copyright notice,
-   this list of conditions and the following disclaimer in the documentation
-   and/or other materials provided with the distribution.
-
-3. Neither the name of the copyright holder nor the names of its
-   contributors may be used to endorse or promote products derived from
-   this software without specific prior written permission.
-
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
-AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+本作品按现状提供。在法律允许的范围内，权利人不提供明示或默示担保，
+包括对适销性、特定用途适用性和不侵权的担保，亦不对因使用或无法使用
+本作品造成的损失承担责任。本条不排除法律规定不得免除的责任。
