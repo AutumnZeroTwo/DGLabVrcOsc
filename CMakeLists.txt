@@ -9,7 +9,7 @@ if(WIN32)
  endif()
 endif()
 set(app_sources
-  src/main.cpp src/autostart.cpp src/heart.cpp
+  src/main.cpp src/updater.cpp src/autostart.cpp src/heart.cpp
   src/bridge.cpp src/ble.cpp src/qrcodegen.cpp
 )
 qt_add_executable(DGLabVrcOsc WIN32 ${app_sources} src/assets/icon.rc)
@@ -17,7 +17,7 @@ target_include_directories(DGLabVrcOsc PRIVATE src/assets)
 # Some localized MSVC toolchains emit /showIncludes in a different code page.
 # Track project headers explicitly for Ninja builds on those systems.
 if(MSVC AND CMAKE_GENERATOR MATCHES "Ninja")
- foreach(header IN ITEMS autostart.h heart.h pulsetray.h taskbarpulse.h bridge.h ble.h mapping.h singleinstance.h qrcodegen.hpp)
+ foreach(header IN ITEMS updater.h autostart.h heart.h pulsetray.h taskbarpulse.h bridge.h ble.h mapping.h singleinstance.h qrcodegen.hpp)
   set_property(SOURCE ${app_sources} APPEND PROPERTY OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/${header}")
  endforeach()
 endif()

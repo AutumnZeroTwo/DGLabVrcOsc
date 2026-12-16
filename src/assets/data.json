@@ -16,6 +16,17 @@
         "offline": "Disconnected"
       },
       "language": "Language",
+      "update": {
+        "title": "Software update",
+        "check": "Check for updates",
+        "busy": "Checking or downloading…",
+        "latest": "You are up to date.",
+        "offer": "Update from v%1 to %2? The app will download the update, disconnect devices and restart. Settings will be preserved.",
+        "manual": "%1 is available. Open the release page for the full package?",
+        "download": "Downloading update…",
+        "cancel": "Cancel",
+        "failed": "Update check or installation failed. Open the releases page?"
+      },
       "about": {
         "title": "About",
         "author": "by"
@@ -152,6 +163,17 @@
         "offline": "未接続"
       },
       "language": "言語",
+      "update": {
+        "title": "ソフトウェア更新",
+        "check": "更新を確認",
+        "busy": "確認またはダウンロード中です。",
+        "latest": "最新版です。",
+        "offer": "v%1 から %2 に更新しますか？ダウンロード後にデバイスを切断し、再起動します。設定は保持されます。",
+        "manual": "%1 が利用可能です。配布ページを開きますか？",
+        "download": "ダウンロード中…",
+        "cancel": "キャンセル",
+        "failed": "更新の確認またはインストールに失敗しました。配布ページを開きますか？"
+      },
       "about": {
         "title": "バージョン情報",
         "author": "by"
@@ -288,6 +310,17 @@
         "offline": "未连接"
       },
       "language": "语言",
+      "update": {
+        "title": "软件更新",
+        "check": "检查更新",
+        "busy": "正在检查或下载更新，请稍候。",
+        "latest": "当前已是最新版本。",
+        "offer": "发现新版本 %2，当前版本为 v%1。是否自动更新？下载完成后将断开设备并重启软件，保留现有配置。",
+        "manual": "发现新版本 %1，需要下载完整包。是否打开发布页面？",
+        "download": "正在下载更新…",
+        "cancel": "取消",
+        "failed": "检查更新或安装失败，是否打开发布页面手动下载？"
+      },
       "about": {
         "title": "关于",
         "author": "by"

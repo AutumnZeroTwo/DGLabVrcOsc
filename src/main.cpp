@@ -1,4 +1,5 @@
 #include "bridge.h"
+#include "updater.h"
 #include "heart.h"
 #include "mapping.h"
 #include "qrcodegen.hpp"
@@ -35,6 +36,11 @@ public:
   Bridge bridge;
   HeartPage *heart = nullptr;
   QTimer scanGuard;
+  Updater updater{this};
+  void showEvent(QShowEvent *event) override {
+    QWidget::showEvent(event);
+    QTimer::singleShot(0, &updater, &Updater::showPending);
+  }
   void restore() {
     setWindowState(windowState() & ~Qt::WindowMinimized);
     show();
@@ -223,13 +229,17 @@ public:
         "QPushButton{color:#888;background:transparent;border:none;padding:6px;"
         "font-size:11px} QPushButton:hover{color:white}");
     bottom->addWidget(about);
+    updater.translate = [this](QString key) { return t(key); };
     connect(about, &QPushButton::clicked, this, [this] {
-      QMessageBox::about(
-          this, t("main.about.title"),
+      QMessageBox box(QMessageBox::Information, t("main.about.title"),
           QString("<h2>DGLabVrcOsc</h2>v" DGLAB_VERSION
                   " · Autumn零二<br>C++17 / Qt %1 · "
                   "BSD-3-Clause")
-              .arg(qVersion()));
+              .arg(qVersion()), QMessageBox::Ok, this);
+      auto check = box.addButton(t("main.update.check"), QMessageBox::ActionRole);
+      box.exec();
+      if (box.clickedButton() == check)
+        updater.check(true);
     });
     network();
     controls();
@@ -939,10 +949,7 @@ public:
       wave[current]->setCurrentIndex(i - 7);
   }
 };
-int main(int argc, char **argv) {
-  QApplication app(argc, argv);
-  app.setApplicationName("DGLabVrcOsc");
-  app.setApplicationVersion(DGLAB_VERSION);
+static int run(QApplication &app) {
   SingleInstance instance;
   const auto result = instance.acquire("DGLabVrcOsc");
   if (result == SingleInstance::Secondary)
@@ -967,4 +974,12 @@ int main(int argc, char **argv) {
     window.heart->start();
   });
   return app.exec();
+}
+
+int main(int argc, char **argv) {
+  QApplication app(argc, argv);
+  app.setApplicationName("DGLabVrcOsc");
+  app.setApplicationVersion(DGLAB_VERSION);
+  const int result = run(app);
+  return result ? result : Updater::restart();
 }
