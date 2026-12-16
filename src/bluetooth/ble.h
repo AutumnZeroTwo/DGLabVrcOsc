@@ -23,7 +23,10 @@ class BleLink : public QObject {
   QTimer timeout, ticker;
   int writing = 0;
   bool initialized = false, resetting = false, reading = false;
-  QTimer writeGuard;
+  QTimer writeGuard, limitGuard;
+  int desiredLimit[2] = {};
+  bool limitPending = false;
+  bool applyLimits();
   void ready();
   void receive(const QByteArray &bytes, bool readBack);
   void send(const QLowEnergyCharacteristic &ch, const QByteArray &bytes);
@@ -47,5 +50,7 @@ public:
   std::function<void()> online, updated;
   std::function<void(int)> battery;
   void open(const QBluetoothDeviceInfo &device);
+  void setLimits(int a, int b);
+  bool updatingLimits() const { return limitPending; }
   bool stop();
 };

@@ -28,6 +28,7 @@ public:
   bool stop();
   bool outputEnabled() const { return ready; }
   QString start(QString ip, int port, int oscPort, QString &error);
+  void setBleLimits(int a, int b);
   void strength(int channel, int v);
   void pulse(int channel, QJsonArray samples);
   void chat(QString text);

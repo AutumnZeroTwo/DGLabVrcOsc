@@ -1,6 +1,9 @@
 {
   "en": {
     "ui": {
+      "applying": "Updating channel limits…",
+      "level": "Level",
+      "cap": "Limit",
       "limits": "Channel limits",
       "osc": "OSC connection",
       "steps": "Intensity steps",
@@ -200,6 +203,9 @@
   },
   "ja": {
     "ui": {
+      "applying": "上限を更新中…",
+      "level": "強度",
+      "cap": "上限",
       "limits": "チャンネル上限",
       "osc": "OSC 接続",
       "steps": "強度調整",
@@ -399,6 +405,9 @@
   },
   "zh": {
     "ui": {
+      "applying": "正在更新通道上限…",
+      "level": "强度",
+      "cap": "上限",
       "limits": "通道上限",
       "osc": "OSC 连接",
       "steps": "强度步进",

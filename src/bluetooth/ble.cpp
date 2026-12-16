@@ -5,21 +5,29 @@ void BleLink::open(const QBluetoothDeviceInfo &device) {
     failed({stage, "model"});
     return;
   }
+  limitGuard.setSingleShot(true);
+  connect(&limitGuard, &QTimer::timeout, this, [this] {
+    fail({stage, "timeout"});
+  });
   writeGuard.setSingleShot(true);
-  connect(&writeGuard, &QTimer::timeout, this, [this] { fail({stage, "timeout"}); });
+  connect(&writeGuard, &QTimer::timeout, this, [this] {
+    fail({stage, "timeout"});
+  });
   timeout.setSingleShot(true);
-  connect(&timeout, &QTimer::timeout, this, [this] { fail({stage, "timeout"}); });
+  connect(&timeout, &QTimer::timeout, this, [this] {
+    fail({stage, "timeout"});
+  });
   timeout.start(20000);
   ticker.setTimerType(Qt::PreciseTimer);
   connect(&ticker, &QTimer::timeout, this, &BleLink::tick);
   controller = QLowEnergyController::createCentral(device, this);
   auto ctl = controller;
-  connect(ctl, &QLowEnergyController::errorOccurred, this,
-          [this, ctl](auto e) {
-            fail(BleDiagnostic::connection(stage, e, ctl->errorString()));
-          });
-  connect(ctl, &QLowEnergyController::disconnected, this,
-          [this] { fail({stage, "disconnected"}); });
+  connect(ctl, &QLowEnergyController::errorOccurred, this, [this, ctl](auto e) {
+    fail(BleDiagnostic::connection(stage, e, ctl->errorString()));
+  });
+  connect(ctl, &QLowEnergyController::disconnected, this, [this] {
+    fail({stage, "disconnected"});
+  });
   connect(ctl, &QLowEnergyController::connected, this, [this, ctl] {
     stage = "discovery";
     ctl->discoverServices();
@@ -107,45 +115,48 @@ void BleLink::subscribe() {
   }
   connect(service, &Service::descriptorWritten, this,
           [this, cccd](auto desc, QByteArray value) {
-    if (desc != cccd || stage != "subscribe")
-      return;
-    if (value != Characteristic::CCCDEnableNotification) {
-      fail({stage, "subscribeFailed"});
-      return;
-    }
-    stage = "initializing";
-    if (legacy()) {
-      initialize();
-      return;
-    }
-    send(tx, v3.config());
-    if (writeMode == Service::WriteWithoutResponse)
-      QTimer::singleShot(150, this, &BleLink::initialize);
-  });
+            if (desc != cccd || stage != "subscribe")
+              return;
+            if (value != Characteristic::CCCDEnableNotification) {
+              fail({stage, "subscribeFailed"});
+              return;
+            }
+            stage = "initializing";
+            if (legacy()) {
+              initialize();
+              return;
+            }
+            send(tx, v3.config());
+            if (writeMode == Service::WriteWithoutResponse)
+              QTimer::singleShot(150, this, &BleLink::initialize);
+          });
   connect(service, &Service::characteristicWritten, this,
           [this](auto ch, const QByteArray &bytes) {
-    if (!controller || !writing)
-      return;
-    if (--writing == 0)
-      writeGuard.stop();
-    if (ch != tx)
-      return;
-    if (legacy() && reading) {
-      service->readCharacteristic(rx);
-    } else if (!legacy() && bytes.startsWith(char(0xbf))) {
-      initialize();
-    }
-  });
+            if (!controller || !writing)
+              return;
+            if (--writing == 0)
+              writeGuard.stop();
+            if (ch != tx)
+              return;
+            if (legacy() && reading) {
+              service->readCharacteristic(rx);
+            } else if (!legacy() && bytes.startsWith(char(0xbf))) {
+              if (!initialized)
+                initialize();
+              else if (!limitPending)
+                updated();
+            }
+          });
   connect(service, &Service::characteristicChanged, this,
           [this](auto ch, const QByteArray &bytes) {
-    if (ch == rx)
-      receive(bytes, false);
-  });
+            if (ch == rx)
+              receive(bytes, false);
+          });
   connect(service, &Service::characteristicRead, this,
           [this](auto ch, const QByteArray &bytes) {
-    if (legacy() && reading && ch == rx)
-      receive(bytes, true);
-  });
+            if (legacy() && reading && ch == rx)
+              receive(bytes, true);
+          });
   service->writeDescriptor(cccd, Characteristic::CCCDEnableNotification);
 }
 
@@ -216,7 +227,7 @@ void BleLink::receive(const QByteArray &bytes, bool readBack) {
     ready();
   } else {
     updated();
-    if (legacy() && readBack && controller) {
+    if (legacy() && readBack && controller && !limitPending) {
       for (int c : {0, 1})
         if ((v2.dirty & (1 << c)) && v2.wanted[c] == 0)
           return;
@@ -241,8 +252,52 @@ void BleLink::sendLegacyPulses() {
     send(pulse[c], V2Frames::wave(v2.sample(c)));
 }
 
+void BleLink::setLimits(int a, int b) {
+  desiredLimit[0] = qBound(0, a, 200);
+  desiredLimit[1] = qBound(0, b, 200);
+  if (!limitPending)
+    limitGuard.start(3000);
+  limitPending = true;
+}
+
+// Never rewrite the acceptance limits while a previous strength reply is
+// outstanding. A lower limit first needs a matching in-range device report.
+bool BleLink::applyLimits() {
+  auto &f = frames();
+  bool lower = false;
+  for (int c : {0, 1}) {
+    const int cap = desiredLimit[c];
+    if (f.dirty & (1 << c))
+      f.wanted[c] = qMin(f.wanted[c], cap);
+    if (f.actual[c] > cap) {
+      if (!(f.dirty & (1 << c)))
+        f.request(c, cap);
+      lower = true;
+    }
+  }
+  if (lower)
+    return false;
+  limitPending = false;
+  limitGuard.stop();
+  if (f.limit[0] == desiredLimit[0] && f.limit[1] == desiredLimit[1]) {
+    if (controller)
+      updated();
+    return false;
+  }
+  for (int c : {0, 1})
+    f.limit[c] = desiredLimit[c];
+  // V2 only supports software limits. V3 BF has no protocol-level reply.
+  if (!legacy())
+    send(tx, v3.config());
+  if (controller && (legacy() || writeMode == Service::WriteWithoutResponse))
+    updated();
+  return !legacy();
+}
+
 void BleLink::tick() {
   if (!initialized || !controller || writing || reading)
+    return;
+  if (limitPending && !v3.pending && applyLimits())
     return;
   if (legacy()) {
     const auto levels = v2.changes();
@@ -260,6 +315,7 @@ void BleLink::tick() {
 }
 
 bool BleLink::stop() {
+  limitGuard.stop();
   ticker.stop();
   timeout.stop();
   writeGuard.stop();
@@ -270,7 +326,8 @@ bool BleLink::stop() {
   for (auto svc : findChildren<Service *>())
     svc->disconnect(this);
   bool confirmed = !initialized && !resetting;
-  if (!confirmed && service && service->state() == Service::RemoteServiceDiscovered &&
+  if (!confirmed && service &&
+      service->state() == Service::RemoteServiceDiscovered &&
       ctl->state() == QLowEnergyController::DiscoveredState) {
     // No regular writes or application callbacks during the bounded shutdown.
     QEventLoop wait;
@@ -284,27 +341,27 @@ bool BleLink::stop() {
     if (legacy()) {
       connect(service, &Service::characteristicWritten, &wait,
               [this, zero, &zeroWritten](auto ch, QByteArray b) {
-        if (ch == tx && b == zero) {
-          zeroWritten = true;
-          service->readCharacteristic(rx);
-        }
-      });
+                if (ch == tx && b == zero) {
+                  zeroWritten = true;
+                  service->readCharacteristic(rx);
+                }
+              });
       connect(service, &Service::characteristicRead, &wait,
               [&](auto ch, QByteArray b) {
-        if (zeroWritten && ch == rx && b == zero) {
-          confirmed = true;
-          wait.quit();
-        }
-      });
+                if (zeroWritten && ch == rx && b == zero) {
+                  confirmed = true;
+                  wait.quit();
+                }
+              });
     } else {
       connect(service, &Service::characteristicChanged, &wait,
               [&](auto ch, QByteArray b) {
-        if (ch == rx && b.size() == 4 && quint8(b[0]) == 0xb1 &&
-            quint8(b[1]) == v3.pending && !b[2] && !b[3]) {
-          confirmed = true;
-          wait.quit();
-        }
-      });
+                if (ch == rx && b.size() == 4 && quint8(b[0]) == 0xb1 &&
+                    quint8(b[1]) == v3.pending && !b[2] && !b[3]) {
+                  confirmed = true;
+                  wait.quit();
+                }
+              });
     }
     deadline.start(1200);
     service->writeCharacteristic(tx, zero, writeMode);

@@ -140,8 +140,11 @@ void Bridge::startBle(QBluetoothDeviceInfo device, int a, int b, int oscPort) {
   ble->updated = [this] {
     if (!ble)
       return;
-    for (int i : {0, 1})
+    for (int i : {0, 1}) {
+      if (!ble->updatingLimits())
+        limit[i] = ble->frames().limit[i];
       value[i] = ble->frames().actual[i];
+    }
     changed();
   };
   ble->online = [this] {
@@ -179,11 +182,22 @@ void Bridge::send(QString message, QString type) {
   if (peer)
     packet(peer, id, target, type, message);
 }
+void Bridge::setBleLimits(int a, int b) {
+  if (!ble || !ready)
+    return;
+  // Block requests above a reduction immediately. An increase is only
+  // available to input sources once the BLE loop has applied it.
+  limit[0] = qMin(limit[0], a);
+  limit[1] = qMin(limit[1], b);
+  ble->setLimits(a, b);
+  changed();
+}
+
 void Bridge::strength(int c, int v) {
   if (!outputEnabled() || c < 0 || c > 1)
     return;
   if (ble) {
-    ble->frames().request(c, v);
+    ble->frames().request(c, qMin(v, limit[c]));
     return;
   }
   send(QString("strength-%1+2+%2").arg(c + 1).arg(qBound(0, v, limit[c])));

@@ -6,6 +6,20 @@
 #include "uikit.h"
 #include "updater.h"
 #include <QNetworkInterface>
+// A scroll gesture on the page must not accidentally change output.
+class ChannelSpin : public QSpinBox {
+public:
+  ChannelSpin() {
+    setRange(0, 200);
+    setKeyboardTracking(false);
+    setFixedWidth(85);
+    setFocusPolicy(Qt::StrongFocus);
+  }
+
+protected:
+  void wheelEvent(QWheelEvent *event) override { event->ignore(); }
+};
+
 class Window : public QWidget {
 public:
   QJsonObject data =
@@ -84,7 +98,10 @@ public:
   }
   QComboBox *mode = new QComboBox, *devices = new QComboBox;
   QWidget *webFields = new QWidget, *bleFields = new QWidget;
-  QSpinBox *caps[2] = {new QSpinBox, new QSpinBox};
+  QSpinBox *caps[2] = {new ChannelSpin, new ChannelSpin};
+  QSpinBox *controlCaps[2] = {new ChannelSpin, new ChannelSpin};
+  QSpinBox *strengthInput[2] = {new ChannelSpin, new ChannelSpin};
+  QWidget *bleInputs[2] = {};
   QPushButton *scanBle = new QPushButton;
   QPushButton *bindDevice = new QPushButton, *forget = new QPushButton;
   QLabel *binding = new QLabel;
@@ -481,7 +498,19 @@ public:
       row->addWidget(bindText(new QLabel, "ble.limit"), 1);
       caps[i]->setFixedWidth(92);
       row->addWidget(caps[i]);
-      connect(caps[i], &QSpinBox::valueChanged, this, &Window::saveSettings);
+      controlCaps[i]->setValue(caps[i]->value());
+      connect(controlCaps[i], &QSpinBox::valueChanged, caps[i],
+              &QSpinBox::setValue);
+      connect(caps[i], &QSpinBox::valueChanged, this, [this, i](int cap) {
+        QSignalBlocker block(controlCaps[i]);
+        controlCaps[i]->setValue(cap);
+        if (bridge.ble && bridge.ready) {
+          if (fire == i)
+            origin = qMin(origin, cap);
+          bridge.setBleLimits(caps[0]->value(), caps[1]->value());
+        }
+        saveSettings();
+      });
     }
     auto hint = bindText(new QLabel, "ble.hint");
     hint->setWordWrap(true);
@@ -610,6 +639,21 @@ public:
           wave[i]->addItem(name.toString());
         values->addWidget(wave[i]);
         box->addWidget(s);
+        auto inputs = bleInputs[i] = new QWidget;
+        auto pair = new QHBoxLayout(inputs);
+        pair->setSpacing(5);
+        pair->setContentsMargins(0, 0, 0, 0);
+        pair->addWidget(bindText(new QLabel, "ui.level"));
+        pair->addWidget(strengthInput[i]);
+        pair->addStretch();
+        pair->addWidget(bindText(new QLabel, "ui.cap"));
+        pair->addWidget(controlCaps[i]);
+        box->addWidget(inputs);
+        connect(strengthInput[i], &QSpinBox::valueChanged, this,
+                [this, i](int value) {
+                  if (bridge.ble && bridge.ready && gui->isChecked())
+                    slider[i]->setValue(value);
+                });
         previews[i] = new UiKit::WavePreview(i);
         box->addWidget(previews[i]);
         connect(wave[i], &QComboBox::currentIndexChanged, this,
@@ -622,8 +666,11 @@ public:
       s->setRange(i < 2 ? 0 : i == 2 ? 5 : 1, i == 3 ? 50 : 100);
       s->setValue(i < 2 ? 0 : i == 2 ? 30 : 5);
       connect(s, &QSlider::valueChanged, this, [this, i, s](int v) {
-        if (i < 2 && gui->isChecked())
+        if (i < 2 && gui->isChecked()) {
+          QSignalBlocker block(strengthInput[i]);
+          strengthInput[i]->setValue(v);
           bridge.strength(i, v);
+        }
         if (s->isSliderDown())
           QToolTip::showText(QCursor::pos(), QString::number(v), s);
         updateLabels();
@@ -638,8 +685,10 @@ public:
     }
     root->addStretch();
     connect(gui, &QCheckBox::toggled, this, [this](bool on) {
-      for (int i : {0, 1})
+      for (int i : {0, 1}) {
         slider[i]->setEnabled(on);
+        strengthInput[i]->setEnabled(on);
+      }
     });
 
     connect(panel, &QCheckBox::toggled, this, [this](bool on) {
@@ -785,7 +834,11 @@ public:
     bleTab->setChecked(bluetooth());
     wsTab->setChecked(!bluetooth());
     limitsCard->setVisible(bluetooth());
-    limitsCard->setEnabled(!started && !scanning);
+    limitsCard->setEnabled(!scanning &&
+                           (!started || (bridge.ble && bridge.ready)));
+    for (auto inputs : bleInputs)
+      if (inputs)
+        inputs->setVisible(bluetooth());
     for (auto tab : {bleTab, wsTab})
       tab->setEnabled(!started && !scanning);
     for (auto b : {scanBle, bindDevice, forget})
@@ -836,6 +889,8 @@ public:
     }
     status->setTextFormat(Qt::PlainText);
     status->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    if (bridge.ble && bridge.ble->updatingLimits())
+      status->setText(t("ui.applying"));
     if (hasIssue)
       status->setText(issue.message(data[lang].toObject()["heart"].toObject()));
     status->setWordWrap(true);
@@ -860,7 +915,10 @@ public:
               "<span style='font-size:32px;color:%1;font-weight:600'>%2</span>"
               "<span style='color:#aeb3b5'> / %3</span>")
               .arg(UiKit::tone(i).name())
-              .arg(slider[i]->value())
+              .arg(bridge.ble && bridge.ready &&
+                           bridge.value[i] > slider[i]->maximum()
+                       ? bridge.value[i]
+                       : slider[i]->value())
               .arg(slider[i]->maximum()));
     for (int i : {2, 3})
       levels[i]->setText(t(i == 2 ? "controller_tab.strength_step"
@@ -987,7 +1045,11 @@ public:
       } else {
 
         for (int i : {0, 1}) {
-          QSignalBlocker block(slider[i]);
+          QSignalBlocker block(slider[i]), blockInput(strengthInput[i]);
+          strengthInput[i]->setMaximum(bridge.limit[i]);
+          if (!strengthInput[i]->hasFocus() ||
+              !strengthInput[i]->findChild<QLineEdit *>()->isModified())
+            strengthInput[i]->setValue(bridge.value[i]);
           slider[i]->setMaximum(bridge.limit[i]);
           if (!slider[i]->isSliderDown())
             slider[i]->setValue(bridge.value[i]);
