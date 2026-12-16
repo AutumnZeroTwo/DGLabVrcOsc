@@ -1,0 +1,340 @@
+#include "heart.h"
+
+void HeartChart::prune(double at) {
+  while (!samples.empty() && samples.first().x() < at - 60)
+    samples.removeFirst();
+}
+void HeartChart::paintEvent(QPaintEvent *) {
+  QPainter p(this);
+  p.setRenderHint(QPainter::Antialiasing);
+  double at = seconds();
+  prune(at);
+  int low = 60, high = 120;
+  for (auto v : samples) {
+    low = qMin(low, int(v.y() / 10) * 10 - 10);
+    high = qMax(high, int(v.y() / 10) * 10 + 10);
+  }
+  QRectF area = rect().adjusted(50, 14, -14, -29);
+  p.setFont(QFont("Segoe UI", 9));
+  for (int i = 0; i <= 4; i++) {
+    double y = area.bottom() - i * area.height() / 4;
+    p.setPen(QColor("#44484e"));
+    p.drawLine(QPointF(area.left(), y), QPointF(area.right(), y));
+    p.setPen(QColor("#abb4bf"));
+    p.drawText(QRect(0, int(y) - 10, 42, 20), Qt::AlignRight | Qt::AlignVCenter,
+               QString::number(low + i * (high - low) / 4.0));
+  }
+  p.drawText(50, height() - 4, past);
+  p.drawText(rect().adjusted(0, 0, -14, -1), Qt::AlignBottom | Qt::AlignRight,
+             now);
+  QPainterPath path;
+  double last = -100;
+  p.setPen(QPen(QColor("#42dfbf"), 3));
+  for (const auto &v : std::as_const(samples)) {
+    QPointF pt(area.right() - (at - v.x()) * area.width() / 60,
+               area.bottom() - (v.y() - low) * area.height() / (high - low));
+    if (v.x() - last > 5)
+      path.moveTo(pt);
+    else
+      path.lineTo(pt);
+    last = v.x();
+  }
+  p.drawPath(path);
+  if (!samples.empty()) {
+    p.setBrush(p.pen().color());
+    p.drawEllipse(path.currentPosition(), 3.5, 3.5);
+  }
+}
+
+HeartPage::HeartPage(QWidget *window, std::function<void()> restore,
+                     const QJsonObject &styles) {
+  auto root = new QVBoxLayout(this);
+  root->setContentsMargins(12, 10, 12, 10);
+  root->setSpacing(10);
+  auto card = [root](int stretch) {
+    auto frame = new QFrame;
+    frame->setObjectName("card");
+    root->addWidget(frame, stretch);
+    auto box = new QVBoxLayout(frame);
+    box->setContentsMargins(16, 14, 16, 14);
+    box->setSpacing(10);
+    return box;
+  };
+  auto panel = card(0);
+  auto bar = new QHBoxLayout;
+  panel->addLayout(bar);
+  header->setStyleSheet("font:bold 16px;color:white");
+  bar->addWidget(header);
+  bar->addStretch();
+  for (auto check : {overlay, automatic}) {
+    check->setStyleSheet(
+        styles["controller"].toObject()["CHECKBOX_STYLE"].toString());
+    bar->addWidget(check);
+  }
+  auto pick = new QHBoxLayout;
+  panel->addLayout(pick);
+  devices->addItem("");
+  devices->setMinimumContentsLength(10);
+  devices->setSizeAdjustPolicy(
+      QComboBox::AdjustToMinimumContentsLengthWithIcon);
+  devices->setStyleSheet(
+      styles["network"].toObject()["VALUE_STYLE"].toString());
+  pick->addWidget(devices, 1);
+  button->setStyleSheet(
+      styles["network"].toObject()["CONNECT_BTN_STYLE"].toString());
+  pick->addWidget(button);
+  hint->setWordWrap(true);
+  panel->addWidget(hint);
+  auto out = new QHBoxLayout;
+  panel->addLayout(out);
+  for (auto c : {oscEnabled, chatEnabled})
+    c->setStyleSheet(
+        styles["controller"].toObject()["CHECKBOX_STYLE"].toString());
+  out->addWidget(oscEnabled);
+  oscName->setMaxLength(256);
+  oscName->setStyleSheet(styles["osc"].toObject()["INPUT_STYLE"].toString());
+  oscName->setClearButtonEnabled(true);
+  out->addWidget(oscName, 1);
+  out->addWidget(chatEnabled);
+  panel->addWidget(oscHint);
+  connect(oscName, &QLineEdit::textChanged, this, [this] { showAddress(); });
+  auto body = card(1);
+  body->addWidget(status);
+  auto row = new QHBoxLayout;
+  body->addLayout(row);
+  value->setStyleSheet("font:bold 68px 'Segoe UI';color:#42dfbf");
+  row->addWidget(value);
+  row->addWidget(unit);
+  row->addStretch();
+  trend->setStyleSheet("font:bold 14px;color:white");
+  body->addWidget(trend);
+  body->addWidget(chart, 1);
+  tray = std::make_unique<PulseTray>(window, automatic, overlay, restore);
+  connect(devices, &QComboBox::activated, this, [this](int i) {
+    target = devices->itemData(i).toString();
+    start();
+  });
+  connect(button, &QPushButton::clicked, this, [this] {
+    if (active)
+      stop();
+    else
+      start();
+  });
+  retry.setSingleShot(true);
+  watchdog.setSingleShot(true);
+  connect(&retry, &QTimer::timeout, this, &HeartPage::scan);
+  connect(&watchdog, &QTimer::timeout, this,
+          [this] { failure(waiting ? "scanError" : "lost"); });
+  connect(&refresh, &QTimer::timeout, this, [this] {
+    chart->prune(chart->seconds());
+    chart->update();
+  });
+  refresh.start(500);
+}
+void HeartPage::translate(const QJsonObject &dict) {
+  words = dict;
+  header->setText(t("title"));
+  hint->setText(t("hint"));
+  unit->setText(t("unit"));
+  trend->setText(t("trend"));
+  oscEnabled->setText(t("osc"));
+  chatEnabled->setText(t("chat"));
+  chatEnabled->setToolTip(t("shareHint"));
+  oscName->setPlaceholderText(t("parameter"));
+  showAddress();
+  automatic->setText(t("auto"));
+  overlay->setText(t("overlay"));
+  devices->setItemText(0, t("detect"));
+  chart->past = t("past");
+  chart->now = t("now");
+  chart->update();
+  tray->translate(words);
+  setState(state);
+}
+void HeartPage::setState(QString key) {
+  state = key;
+  button->setText(t(active ? "stop" : "restart"));
+  status->setText(t(key) + (key == "live" ? "  ·  " + lastTime : QString()));
+  status->setStyleSheet(key == "live" ? "color:#42dfbf" : "color:#b6c2ce");
+}
+QString HeartPage::address(QString name) {
+  name = name.trimmed();
+  if (name.isEmpty())
+    return {};
+  if (!name.startsWith('/'))
+    name.prepend("/avatar/parameters/");
+  static const QRegularExpression invalid(R"([\s\x00-\x1f#*,?\[\]{}]|//)");
+  if (name.endsWith('/') || name.contains(invalid))
+    return {};
+  return name;
+}
+void HeartPage::showAddress() {
+  const auto path = address(oscName->text());
+  oscHint->setTextFormat(Qt::PlainText);
+  oscHint->setWordWrap(true);
+  oscHint->setStyleSheet(path.isEmpty() ? "color:#ffb470" : "color:#abb4bf");
+  const QString type = path.startsWith("/avatar/parameters/")
+                           ? "VRChat Int (0–255)"
+                           : "OSC Int32";
+  oscHint->setText(path.isEmpty()
+                       ? t("invalid")
+                       : type + "   ·   127.0.0.1:9000   ·   " + path);
+}
+void HeartPage::display(QString text) {
+  value->setText(text);
+  tray->update(text);
+}
+void HeartPage::closeLink() {
+  watchdog.stop();
+  waiting = false;
+  auto old = std::exchange(controller, nullptr);
+  if (service) {
+    service->disconnect(this);
+    service = nullptr;
+  }
+  if (old) {
+    old->disconnect(this);
+    old->disconnectFromDevice();
+    old->deleteLater();
+  }
+  display("—");
+  if (reading)
+    reading(-1);
+}
+void HeartPage::stop() {
+  active = false;
+  retry.stop();
+  closeLink();
+  setState("idle");
+}
+void HeartPage::start() {
+  stop();
+  active = true;
+  chart->samples.clear();
+  chart->update();
+  scan();
+}
+void HeartPage::scan() {
+  if (!active)
+    return;
+  waiting = true;
+  setState("scan");
+  watchdog.start(16000);
+  requestScan();
+}
+void HeartPage::failure(QString reason) {
+  if (!active)
+    return;
+  closeLink();
+  setState(reason);
+  retry.start(2500);
+}
+void HeartPage::scanned(const QList<QBluetoothDeviceInfo> &found) {
+  if (!active || !waiting)
+    return;
+  waiting = false;
+  watchdog.stop();
+  auto previous = devices->currentText();
+  devices->clear();
+  devices->addItem(t("detect"));
+  QList<QBluetoothDeviceInfo> candidates;
+  for (const auto &info : found) {
+    if (info.address().isNull() ||
+        !info.serviceUuids().contains(QBluetoothUuid(quint16(0x180d))))
+      continue;
+    auto address = info.address().toString();
+    if (devices->findData(address) >= 0)
+      continue;
+    candidates.append(info);
+    devices->addItem((info.name().isEmpty() ? QString("BLE") : info.name()) +
+                         "  ·  " + address,
+                     address);
+  }
+  if (target.isEmpty() && candidates.size() > 1) {
+    setState("choose");
+    return;
+  }
+  if (target.isEmpty() && !candidates.empty())
+    target = candidates.first().address().toString();
+  int i = devices->findData(target);
+  if (i < 1) {
+    if (!target.isEmpty()) {
+      devices->addItem(previous, target);
+      devices->setCurrentIndex(devices->count() - 1);
+    }
+    failure("missing");
+    return;
+  }
+  devices->setCurrentIndex(i);
+  setState("connect");
+  watchdog.start(25000);
+  connectDevice(candidates[i - 1]);
+}
+void HeartPage::connectDevice(QBluetoothDeviceInfo device) {
+  auto ctl = controller = QLowEnergyController::createCentral(device, this);
+  connect(ctl, &QLowEnergyController::errorOccurred, this,
+          [this] { failure("lost"); });
+  connect(ctl, &QLowEnergyController::disconnected, this,
+          [this] { failure("lost"); });
+  connect(ctl, &QLowEnergyController::connected, ctl,
+          &QLowEnergyController::discoverServices);
+  connect(ctl, &QLowEnergyController::discoveryFinished, this, [this, ctl] {
+    if (controller != ctl)
+      return;
+    service = ctl->createServiceObject(QBluetoothUuid(quint16(0x180d)), ctl);
+    if (!service) {
+      failure("lost");
+      return;
+    }
+    connect(service, &QLowEnergyService::errorOccurred, this,
+            [this] { failure("lost"); });
+    connect(service, &QLowEnergyService::stateChanged, this, [this](auto s) {
+      if (s == QLowEnergyService::RemoteServiceDiscovered)
+        subscribe();
+    });
+    if (service->state() == QLowEnergyService::RemoteServiceDiscovered)
+      subscribe();
+    else
+      service->discoverDetails(QLowEnergyService::SkipValueDiscovery);
+  });
+  ctl->connectToDevice();
+}
+void HeartPage::subscribe() {
+  auto ch = service->characteristic(QBluetoothUuid(quint16(0x2a37)));
+  auto descriptor = ch.clientCharacteristicConfiguration();
+  if (!ch.isValid() || !descriptor.isValid() ||
+      !(ch.properties() & QLowEnergyCharacteristic::Notify)) {
+    failure("lost");
+    return;
+  }
+  connect(service, &QLowEnergyService::characteristicChanged, this,
+          [this, ch](auto changed, QByteArray data) {
+            if (changed == ch)
+              measurement(data);
+          });
+  service->writeDescriptor(descriptor,
+                           QLowEnergyCharacteristic::CCCDEnableNotification);
+}
+int HeartPage::decode(const QByteArray &data) {
+  if (data.size() < 2)
+    return -1;
+  if (!(data[0] & 1))
+    return quint8(data[1]);
+  return data.size() < 3 ? -1
+                         : qFromLittleEndian<quint16>(data.constData() + 1);
+}
+void HeartPage::measurement(const QByteArray &data) {
+  auto bpm = decode(data);
+  if (!active || bpm < 0 || (state != "connect" && state != "live"))
+    return;
+  watchdog.start(10000);
+  lastTime = QTime::currentTime().toString("HH:mm:ss");
+  setState("live");
+  display(QString::number(bpm));
+  if (reading)
+    reading(bpm);
+  double at = chart->seconds();
+  chart->prune(at);
+  chart->samples.append(QPointF(at, bpm));
+  chart->update();
+}

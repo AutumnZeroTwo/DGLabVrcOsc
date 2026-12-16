@@ -1,0 +1,15 @@
+/build*/
+/out/
+/dist/
+/.vs/
+/.qtcreator/
+*.user
+*.user.*
+*.log
+/settings.yml
+/compile_commands.json
+/CMakeUserPresets.json
+/tools/
+/tests/
+/AGENTS.md
+/CHANGELOG.md

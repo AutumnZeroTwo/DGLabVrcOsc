@@ -1,0 +1,22 @@
+- address: /avatar/parameters/DG-LAB/UpperLeg_L
+  channels:
+    A: true
+    B: false
+  mapping_ranges:
+    A:
+      max: 100
+      min: 0
+    B:
+      max: 100
+      min: 0
+- address: /avatar/parameters/DG-LAB/UpperLeg_R
+  channels:
+    A: false
+    B: true
+  mapping_ranges:
+    A:
+      max: 100
+      min: 0
+    B:
+      max: 100
+      min: 0
